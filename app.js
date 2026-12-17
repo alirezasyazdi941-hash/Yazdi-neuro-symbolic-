@@ -1,0 +1,141 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const ls = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem('aylm.' + k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('aylm.' + k, JSON.stringify(v)); } catch {} }
+  };
+  const bot = AYLM.create(KB, { load: () => ls.get('mem', null), save: v => ls.set('mem', v) });
+  let chat = ls.get('chat', []), cfg = ls.get('cfg', {}), busy = false;
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+
+  function bubble(m) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + (m.me ? 'me' : 'ai rim');
+    d.innerHTML = '<div class="txt">' + md(m.text) + '</div>' + (m.steps ? '<details><summary>استدلال · <span class="tag">' + esc(m.src) + '</span></summary><ol>' + m.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '');
+    $('log').appendChild(d); $('log').scrollTop = 1e9; return d;
+  }
+  function render() {
+    $('log').innerHTML = chat.length ? '' : '<div class="hero"><b>سلام، چی حل کنیم؟</b>ریاضی، منطق، درس و هرچه یادم بدهی</div>';
+    chat.forEach(bubble);
+  }
+  function mode() { $('mode').textContent = lm.ready ? (ls.get('only', false) ? 'مدل خودم' : 'مدل خودم + اطلس') : cfg.url && cfg.model ? 'موتور داخلی + ' + cfg.model : 'موتور داخلی · آفلاین'; $('mstat').textContent = lm.ready ? (lm.mini ? 'مدل کوچک داخلی ✅' : 'model.bin خودت ✅') : lm.msg || 'وصل نیست'; }
+
+  /* ---- own model: worker + IndexedDB ---- */
+  const lm = { w: null, ready: false, mini: false, msg: '', n: 0, p: {} };
+  async function startMini() {
+    const get = async f => { const r = await fetch(f); if (!r.ok) throw Error(f + ' ' + r.status); return r; };
+    const meta = await (await get('alireza-yazdi-mini.json')).json();
+    await startModel(meta, await (await get('alireza-yazdi-mini.bin')).arrayBuffer());
+    lm.mini = true; mode();
+  }
+  const db = (mode_, fn) => new Promise((ok, no) => {
+    const o = indexedDB.open('alireza-yazdi-lm', 1);
+    o.onupgradeneeded = () => o.result.createObjectStore('f');
+    o.onerror = () => no(o.error);
+    o.onsuccess = () => { const t = o.result.transaction('f', mode_), r = fn(t.objectStore('f')); t.oncomplete = () => { o.result.close(); ok(r.result); }; t.onerror = () => no(t.error); };
+  });
+  function call(msg, onPartial) {
+    return new Promise((ok, no) => { const id = ++lm.n; lm.p[id] = { ok, no, onPartial }; lm.w.postMessage({ ...msg, id }); });
+  }
+  function stopModel() { if (lm.w) lm.w.terminate(); Object.values(lm.p).forEach(x => x.no(Error('مدل متوقف شد'))); lm.w = null; lm.p = {}; lm.ready = false; lm.mini = false; }
+  async function startModel(meta, buf) {
+    stopModel();
+    if (!meta || meta.tokenizer !== 'bpe' || !meta.tensors || !meta.config) throw Error('این model.json مال Yazdi LM نیست');
+    const need = Math.max(...meta.tensors.map(t => t.dtype === 'i8' ? t.scaleOffset + 4 * t.shape[0] : t.offset + 4 * t.shape.reduce((a, b) => a * b, 1)));
+    if (buf.byteLength !== need) throw Error('model.bin با model.json نمی‌خواند (ناقص است یا مال اجرای دیگری)');
+    lm.w = new Worker('llm-worker.js');
+    lm.w.onmessage = e => { const d = e.data, x = lm.p[d.id]; if (!x) return;
+      if (d.partial !== undefined) return x.onPartial && x.onPartial(d.partial);
+      delete lm.p[d.id]; d.error ? x.no(Error(d.error)) : x.ok(d); };
+    lm.w.onerror = () => { stopModel(); lm.msg = 'اجرای مدل ناموفق بود'; mode(); };
+    await call({ cmd: 'load', meta, buf });
+    lm.ready = true; lm.msg = ''; mode();
+  }
+  async function ownModel(q, src) {
+    const el = bubble({ text: '…' }), box = el.querySelector('.txt');
+    const prompt = (src ? 'منبع: ' + src + '\n' : '') + 'پرسش: ' + q + '\nپاسخ:';
+    try {
+      const r = await call({ cmd: 'gen', prompt, max: 140, temp: .6 }, t => { box.textContent = t || '…'; $('log').scrollTop = 1e9; });
+      return { text: r.text || 'مدل جوابی تولید نکرد.', src: 'مدل خودم', steps: [src ? 'بازیابی منبع از اطلس' : 'بدون منبع', 'قالب آموزش: پرسش / پاسخ', 'تولید روی همین دستگاه با model.bin'] };
+    } finally { el.remove(); }
+  }
+  async function remote() {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
+    try {
+      const h = { 'Content-Type': 'application/json' };
+      if (cfg.key) h.Authorization = 'Bearer ' + cfg.key;
+      const r = await fetch(cfg.url.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers: h, signal: c.signal,
+        body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: 'تو Alireza Yazdi LM هستی. فارسی، دقیق، ساختارمند و صادق جواب بده.' },
+          ...chat.slice(-12).map(m => ({ role: m.me ? 'user' : 'assistant', content: m.text }))] }) });
+      if (!r.ok) throw Error('خطای ' + r.status);
+      const text = (await r.json()).choices?.[0]?.message?.content;
+      if (!text) throw Error('پاسخ خالی');
+      return { text, src: cfg.model, steps: ['موتور داخلی جواب نداشت', 'ارسال به مدل بزرگ'] };
+    } finally { clearTimeout(t); }
+  }
+  async function send(q) {
+    q = q.trim(); if (!q || busy) return;
+    busy = true; $('send').disabled = true;
+    if (!chat.length) $('log').innerHTML = '';
+    const u = { me: 1, text: q }; chat.push(u); bubble(u);
+    let r = null;
+    const command = /^\s*(یاد بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
+    const proved = command ? null : NEUROSYM.solve(q);
+    if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
+    else if (lm.ready && ls.get('only', false) && !command) {
+      const at = SKILLS.findAtlas(q);
+      try { r = await ownModel(q, at ? at.d.slice(0, 320) : ''); } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
+    } else {
+      r = bot.answer(q);
+      if (r.unknown && lm.ready) { try { r = await ownModel(q, ''); r.text += '\n\n⚠️ خارج از دانش مطمئن من بود؛ این حدس مدل است و ممکن است غلط باشد.'; } catch (e) { r.text = 'مدل خطا داد: ' + e.message; } }
+    }
+    if (r.unknown && !lm.ready && cfg.url && cfg.model) {
+      const w = bubble({ text: 'دارم فکر می‌کنم…' });
+      try { r = await remote(); } catch (e) { r = { text: 'به مدل بزرگ وصل نشدم (' + e.message + '). آدرس، کلید یا اینترنت را چک کن.', src: 'خطا', steps: ['درخواست ناموفق'] }; }
+      w.remove();
+    }
+    const a = { text: r.text, steps: r.steps, src: r.src };
+    chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a);
+    busy = false; $('send').disabled = false;
+  }
+  const grow = () => { const t = $('inp'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+  $('form').onsubmit = e => { e.preventDefault(); if (busy) return; const v = $('inp').value; $('inp').value = ''; grow(); send(v); };
+  $('inp').oninput = grow;
+  $('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('form').requestSubmit(); } };
+  const chips = [['🧮 حساب', '(12+8)*3'], ['🧠 منطق', 'علی از رضا بزرگتر است. رضا از حسن بزرگتر است. آیا علی از حسن بزرگتر است؟'], ['📅 تاریخ', 'امروز چندمه'], ['🌫 فازی', 'منطق فازی چیست'], ['📚 مطالعه', 'چطور درس بخوانم'], ['✨ قابلیت‌ها', 'قابلیت ها']];
+  chips.unshift(['🗺 اطلس', 'ترنسفورمر چیست'], ['📖 داستان', 'یک داستان علمی تخیلی بگو'], ['▶️ ادامه', 'ادامه'], ['🛠 ابزارساز', 'ابزار سازی'], ['💻 برنامه‌نویسی', 'استراتژی برنامه نویسی']);
+  chips
+    .forEach(([l, q]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => send(q); $('chips').appendChild(b); });
+  $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ls.set('chat', chat); SKILLS.resetStory(); render(); };
+  const count = () => $('count').textContent = bot.memory.taught.length + ' مورد';
+  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); count(); $('dlg').showModal(); };
+  $('close').onclick = () => $('dlg').close();
+  $('ok').onclick = () => {
+    const u = $('url').value.trim();
+    if (u && !/^https:\/\//.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(u)) return alert('آدرس باید با https:// شروع شود');
+    cfg = { url: u, key: $('key').value.trim(), model: $('model').value.trim() }; ls.set('cfg', cfg); mode(); $('dlg').close();
+  };
+  $('exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(bot.memory, null, 2)], { type: 'application/json' })); a.download = 'alireza-yazdi-lm-memory.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  $('imp').onchange = async e => { try { bot.importMemory(JSON.parse(await e.target.files[0].text())); count(); } catch { alert('این فایل پشتیبان معتبر نیست'); } e.target.value = ''; };
+  $('wipe').onclick = () => { if (confirm('همه چیزهایی که یادش داده‌ای پاک شود؟')) { bot.clear(); count(); } };
+  $('mfile').onchange = async e => {
+    const fs = [...e.target.files], j = fs.find(f => /\.json$/i.test(f.name)), b = fs.find(f => /\.bin$/i.test(f.name));
+    e.target.value = '';
+    if (!j || !b) return alert('هر دو فایل را با هم انتخاب کن: model.bin و model.json');
+    lm.msg = 'در حال بارگذاری…'; $('mstat').textContent = lm.msg;
+    try {
+      const meta = JSON.parse(await j.text()), buf = await b.arrayBuffer();
+      await startModel(meta, buf);
+    } catch (x) { stopModel(); lm.msg = ''; mode(); startMini().catch(() => {}); return alert(x.message); }
+    try { await db('readwrite', s => s.put({ json: j, bin: b }, 'model')); } catch { alert('مدل وصل شد، ولی مرورگر اجازه ذخیره‌اش را نداد؛ دفعه بعد دوباره انتخابش کن.'); }
+  };
+  $('mdel').onclick = async () => { if (!confirm('مدل از این گوشی حذف شود؟')) return; stopModel(); try { await db('readwrite', s => s.delete('model')); } catch {} mode(); startMini().catch(() => {}); };
+  $('only').checked = ls.get('only', false);
+  $('only').onchange = e => { ls.set('only', e.target.checked); mode(); };
+  render(); mode();
+  (async () => {
+    try { const v = await db('readonly', s => s.get('model')); if (v) return await startModel(JSON.parse(await v.json.text()), await v.bin.arrayBuffer()); } catch { stopModel(); }
+    try { await startMini(); } catch { lm.msg = 'فایل‌های مدل پیدا نشد'; mode(); }
+  })();
+})();
