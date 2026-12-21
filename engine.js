@@ -5,7 +5,7 @@
     return String(s || '')
       .replace(/[۰-۹]/g, d => FA.indexOf(d)).replace(/[٠-٩]/g, d => AR.indexOf(d))
       .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')
-      .replace(/[\u064B-\u065F\u0640]/g, '').replace(/\u200c/g, ' ')
+      .replace(/[\u064B-\u065F\u0640]/g, '').replace(/\u200c/g, ' ').replace(/(^|\s)(ن?می)\s+/g, '$1$2')
       .toLowerCase().replace(/\s+/g, ' ').trim();
   }
   const STOP = new Set('از به با در را که و یا این ان است هست چیست چیه چی چه برای من تو یک رو بگو لطفا درباره مورد یعنی توضیح بده هستش میشه ها های'.split(' '));
@@ -96,7 +96,7 @@
     const save = () => store.save(mem);
     function answer(q) {
       const t = norm(q);
-      let m = /^(?:یاد بگیر|بخاطر بسپار|به خاطر بسپار)\s*:?\s*(.+?)\s*(?:=|➜|->)\s*(.+)$/s.exec(q.trim().replace(/\u200c/g, ' '));
+      let m = /^(?:یاد\s*بگیر|بخاطر بسپار|به خاطر بسپار)\s*:?\s*(.+?)\s*(?:=|➜|->)\s*(.+)$/s.exec(q.trim().replace(/\u200c/g, ' '));
       if (m) { mem.taught = mem.taught.filter(x => norm(x.q) !== norm(m[1])); mem.taught.push({ q: m[1], a: m[2] }); save();
         return { text: `یاد گرفتم ✅\nاز این به بعد به «${m[1]}» جواب می‌دهم.`, steps: ['دستور آموزش', 'ذخیره در حافظه تجربه'], src: 'تجربه' }; }
       let r;

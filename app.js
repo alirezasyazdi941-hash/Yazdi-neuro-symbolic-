@@ -13,6 +13,7 @@
     const d = document.createElement('div');
     d.className = 'msg ' + (m.me ? 'me' : 'ai rim');
     d.innerHTML = '<div class="txt">' + md(m.text) + '</div>' + (m.steps ? '<details><summary>استدلال · <span class="tag">' + esc(m.src) + '</span></summary><ol>' + m.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '');
+    if (m.fb) for (const [t, good] of [['👍', true], ['👎', false]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { HYB.feedback(m.fb, good); d.querySelectorAll('button').forEach(x => x.disabled = true); }; d.appendChild(b); }
     $('log').appendChild(d); $('log').scrollTop = 1e9; return d;
   }
   function render() {
@@ -78,16 +79,20 @@
     q = q.trim(); if (!q || busy) return;
     busy = true; $('send').disabled = true;
     if (!chat.length) $('log').innerHTML = '';
-    const u = { me: 1, text: q }; chat.push(u); bubble(u);
+    const u = { me: 1, text: q }, asked = HYB.follow(q, chat); chat.push(u); bubble(u);
+    const followed = asked !== q.trim().replace(/\u200c/g, ' ') && asked !== q;
+    if (followed) u.q = q = asked;
     let r = null;
-    const command = /^\s*(یاد بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
-    const proved = command ? null : NEUROSYM.solve(q);
+    const command = /^\s*(یاد[\s\u200c]*بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
+    const concept = HYB.concept(q);
+    const proved = concept || (command ? null : NEUROSYM.solve(q));
     if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
     else if (lm.ready && ls.get('only', false) && !command) {
       const at = SKILLS.findAtlas(q);
       try { r = await ownModel(q, at ? at.d.slice(0, 320) : ''); } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
     } else {
       r = bot.answer(q);
+      if (!command && !['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(r.src)) { const h = await HYB.search(q, bot.memory.taught, window.CHUNKS).catch(() => null); if (h) r = h; }
       if (r.unknown && lm.ready) { try { r = await ownModel(q, ''); r.text += '\n\n⚠️ خارج از دانش مطمئن من بود؛ این حدس مدل است و ممکن است غلط باشد.'; } catch (e) { r.text = 'مدل خطا داد: ' + e.message; } }
     }
     if (r.unknown && !lm.ready && cfg.url && cfg.model) {
@@ -95,7 +100,7 @@
       try { r = await remote(); } catch (e) { r = { text: 'به مدل بزرگ وصل نشدم (' + e.message + '). آدرس، کلید یا اینترنت را چک کن.', src: 'خطا', steps: ['درخواست ناموفق'] }; }
       w.remove();
     }
-    const a = { text: r.text, steps: r.steps, src: r.src };
+    const a = { text: r.text, steps: followed ? ['حافظه گفتگو: ' + q, ...(r.steps || [])] : r.steps, src: r.src, fb: r.fb };
     chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a);
     busy = false; $('send').disabled = false;
   }
@@ -107,6 +112,7 @@
   chips.unshift(['🗺 اطلس', 'ترنسفورمر چیست'], ['📖 داستان', 'یک داستان علمی تخیلی بگو'], ['▶️ ادامه', 'ادامه'], ['🛠 ابزارساز', 'ابزار سازی'], ['💻 برنامه‌نویسی', 'استراتژی برنامه نویسی']);
   chips
     .forEach(([l, q]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => send(q); $('chips').appendChild(b); });
+  $('emb').onclick = async () => { const b = $('emb'); b.disabled = true; try { await HYB.loadEmbeddings(p => p.progress && (b.textContent = Math.round(p.progress) + '٪')); b.textContent = 'امبدینگ فعال ✅'; } catch { b.disabled = false; b.textContent = 'ناموفق، دوباره'; } };
   $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ls.set('chat', chat); SKILLS.resetStory(); render(); };
   const count = () => $('count').textContent = bot.memory.taught.length + ' مورد';
   $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); count(); $('dlg').showModal(); };
