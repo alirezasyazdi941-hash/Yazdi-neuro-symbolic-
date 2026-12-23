@@ -49,6 +49,7 @@
     if (med) text += '\n\n⚠️ این فقط نقل از منبع است، نه تشخیص یا نسخه. درستی منبع را بررسی نکرده‌ام. برای دارو و دوز با پزشک یا داروساز مشورت کنید؛ در وضعیت اورژانسی با ۱۱۵ تماس بگیرید.';
     return { text, src: 'منبع', steps: ['تشخیص کلمات، هم‌معنی‌ها و شباهت نوشتاری', `پوشش کلمات پرسش: ${Math.round(hits[0].cover * 100)}٪`, ...(logic ? logic.steps : [])] };
   }
-  const api = { make, set, answer, chunk, parseJSON, isMedical: q => MED.test(q) };
+  function within(q, doc) { const keep = docs; set([doc]); try { return answer(q); } finally { set(keep); } }
+  const api = { within, make, set, answer, chunk, parseJSON, isMedical: q => MED.test(q) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SOURCES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

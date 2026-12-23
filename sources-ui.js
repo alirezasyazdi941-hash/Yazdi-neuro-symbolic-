@@ -33,6 +33,7 @@
     for (let i = 1; i <= doc.numPages; i++) { say(`خواندن صفحه ${i} از ${doc.numPages}…`); const c = await (await doc.getPage(i)).getTextContent(); pages.push(c.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('')); }
     return pages.join('\n\n').normalize('NFKC');
   }
+  SOURCES.pdfText = pdfText;
   $('sadd').onclick = async () => {
     const v = $('stext').value.trim(); if (!v) return say('اول متن را بنویس.');
     try { await add($('sname').value.trim() || v.slice(0, 30), v); $('stext').value = $('sname').value = ''; } catch (e) { say(e.message); }

@@ -47,3 +47,18 @@ dialog label.chk{display:flex!important;gap:10px;align-items:center;min-height:4
 [hidden]{display:none!important}
 #slist{max-height:30vh;overflow:auto}
 #smsg{white-space:pre-line}
+
+#plus{border-radius:50%;border:0;padding:0;background:#ffffff0d;flex:none}
+#plus svg,#menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#send{flex:none}#inp{min-width:0}
+#menu{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-bottom:8px}
+#menu label{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;background:var(--card);border:1px solid #ffffff1f;border-radius:16px;font-size:12px;cursor:pointer}
+#menu label:focus-within{outline:2px solid var(--c1)}
+#menu svg{color:var(--c1)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#tray{display:flex;gap:8px;overflow-x:auto;padding:6px 2px}
+.att{position:relative;flex:none;display:flex;align-items:center;min-width:64px;height:64px;max-width:180px;padding-inline:8px;background:var(--card);border-radius:14px;font-size:12px;overflow:hidden;white-space:nowrap}
+.att:has(img){padding:0}.att img{width:64px;height:64px;object-fit:cover}
+.att button{position:absolute;top:2px;left:2px;min-width:28px;min-height:28px;padding:0;border-radius:50%;background:#000b;font-size:16px}
+.atts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.atts img{max-width:160px;max-height:160px;border-radius:12px}.atts video,.atts audio{max-width:100%;border-radius:12px}

@@ -6,7 +6,7 @@
   };
   const bot = AYLM.create(KB, { load: () => ls.get('mem', null), save: v => ls.set('mem', v) });
   const learner = FaLearn({ H: HYB, bot, saveBot: () => ls.set('mem', bot.memory) });
-  let chat = ls.get('chat', []), cfg = ls.get('cfg', {}), busy = false;
+  let chat = ls.get('chat', []), cfg = ls.get('cfg', {}), busy = false, ctx = null; // ctx: متن آخرین پیوست
   const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 
@@ -14,6 +14,17 @@
     const d = document.createElement('div');
     d.className = 'msg ' + (m.me ? 'me' : 'ai rim');
     d.innerHTML = '<div class="txt">' + md(m.text) + '</div>' + (m.steps ? '<details><summary>استدلال · <span class="tag">' + esc(m.src) + '</span></summary><ol>' + m.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '');
+    if (m.att) {
+      const box = document.createElement('div'); box.className = 'atts';
+      for (const x of m.att) {
+        let el;
+        if (x.url && x.kind !== 'image') { el = document.createElement(x.kind); el.controls = true; el.src = x.url; el.playsInline = true; }
+        else if (x.thumb) { el = new Image(); el.src = x.thumb; el.alt = x.name; }
+        else { el = document.createElement('span'); el.textContent = '📎 ' + x.name; }
+        box.appendChild(el);
+      }
+      d.prepend(box);
+    }
     if (m.fb) for (const [t, good] of [['👍', true], ['👎', false]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { HYB.feedback(m.fb, good); d.querySelectorAll('button').forEach(x => x.disabled = true); }; d.appendChild(b); }
     $('log').appendChild(d); $('log').scrollTop = 1e9; return d;
   }
@@ -62,19 +73,88 @@
       return { text: r.text || 'مدل جوابی تولید نکرد.', src: 'مدل خودم', steps: [src ? 'بازیابی منبع از اطلس' : 'بدون منبع', 'قالب آموزش: پرسش / پاسخ', 'تولید روی همین دستگاه با model.bin'] };
     } finally { el.remove(); }
   }
-  async function remote() {
+  async function remote(last) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
     try {
       const h = { 'Content-Type': 'application/json' };
       if (cfg.key) h.Authorization = 'Bearer ' + cfg.key;
       const r = await fetch(cfg.url.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers: h, signal: c.signal,
         body: JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: 'تو Alireza Yazdi LM هستی. فارسی، دقیق، ساختارمند و صادق جواب بده.' },
-          ...chat.slice(-12).map(m => ({ role: m.me ? 'user' : 'assistant', content: m.text }))] }) });
+          ...(last ? chat.slice(-13, -1) : chat.slice(-12)).map(m => ({ role: m.me ? 'user' : 'assistant', content: m.text })), ...(last ? [{ role: 'user', content: last }] : [])] }) });
       if (!r.ok) throw Error('خطای ' + r.status);
       const text = (await r.json()).choices?.[0]?.message?.content;
       if (!text) throw Error('پاسخ خالی');
       return { text, src: cfg.model, steps: ['موتور داخلی جواب نداشت', 'ارسال به مدل بزرگ'] };
     } finally { clearTimeout(t); }
+  }
+  /* ---- پیام همراه پیوست ---- */
+  const vision = () => cfg.vision && cfg.url && cfg.model;
+  const SOLVE = /حل|حساب|جواب|چند|محاسبه/;
+  function solveText(q, text) {
+    if (!q || SOLVE.test(q)) {
+      const out = [];
+      for (const line of text.split('\n').map(x => x.trim()).filter(x => /[0-9۰-۹]/.test(x)).slice(0, 12)) {
+        let r = MATHX.solve(line);
+        if (!r && /[0-9۰-۹)]\s*[-+*\/×÷^]\s*[(0-9۰-۹]/.test(line)) { const k = bot.answer(line); if (k.src === 'ریاضی') r = k; }
+        if (r) out.push(line + '\n' + r.text);
+      }
+      if (out.length) return { text: out.join('\n\n'), src: 'ریاضی', steps: ['خواندن متن پیوست', 'محاسبه‌ی خط‌به‌خط'] };
+    }
+    if (/آیا/.test(text + q)) { const s = (text + ' ' + q).replace(/\n/g, ' '), r = REASON.solve(s) || NEUROSYM.solve(s); if (r && !/نتیجه نمی/.test(r.text)) return r; }
+    return null;
+  }
+  async function sendFiles(q) {
+    busy = true; $('send').disabled = true;
+    if (!chat.length) $('log').innerHTML = '';
+    const items = ATTACH.take(), att = [], texts = [], images = [], notes = [];
+    for (const it of items) {
+      const a = { kind: it.kind, name: it.file.name };
+      if (it.kind === 'image') try { a.thumb = await ATTACH.dataURL(it.file, 240, .7); } catch {}
+      else if (it.kind !== 'file') a.url = it.url;
+      att.push(a);
+    }
+    const u = { me: 1, text: q, att }; bubble(u);
+    chat.push({ me: 1, text: q || '(پیوست)', att: att.map(({ url, ...x }) => x) });
+    const wait = bubble({ text: 'دارم می‌خوانم…' }), say = t => wait.querySelector('.txt').textContent = t;
+    let r = null;
+    try {
+      for (const it of items) {
+        try {
+          if (it.kind === 'image') {
+            if (vision()) images.push(await ATTACH.dataURL(it.file, 1600, .85));
+            else {
+              say('دارم متن تصویر را می‌خوانم… (بار اول کمی طول می‌کشد)');
+              const t = await ATTACH.ocr(it.file, p => say('خواندن متن تصویر: ' + p + '٪'));
+              if (t) texts.push({ name: it.file.name, text: t, image: 1 }); else notes.push('در «' + it.file.name + '» متنی پیدا نکردم.');
+            }
+          } else if (it.kind === 'file') {
+            const t = await ATTACH.readFile(it.file);
+            if (t) texts.push({ name: it.file.name, text: t }); else notes.push('«' + it.file.name + '» متنی نداشت.');
+          } else notes.push('«' + it.file.name + '» را می‌توانی همین‌جا پخش کنی، ولی هنوز محتوای ویدیو و صدا را نمی‌فهمم.');
+        } catch (e) { notes.push(it.file.name + ': ' + e.message); }
+      }
+      const all = texts.map(t => t.text).join('\n\n');
+      if (all) ctx = SOURCES.make(texts.map(t => t.name).join('، '), 'عمومی', all);
+      if (images.length) {
+        say('تصویر را برای ' + cfg.model + ' می‌فرستم…');
+        const prompt = (q || 'این تصویر را دقیق توضیح بده.') + (all ? '\n\nمتن فایل پیوست:\n' + all.slice(0, 8000) : '');
+        r = await remote([{ type: 'text', text: prompt }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))]);
+        r.steps = ['ارسال تصویر به مدل بینایی'];
+      } else if (all) {
+        r = solveText(q, all) || (q && SOURCES.within(q, ctx));
+        if (!r && q && cfg.url && cfg.model) r = await remote(q + '\n\nمتن پیوست:\n' + all.slice(0, 8000));
+        if (!r) {
+          const head = texts.some(t => t.image) ? 'متنی که خواندم (ممکن است غلط داشته باشد):' : 'متنی که خواندم:';
+          r = { text: (q ? 'جواب مطمئنی برای سؤالت در این متن پیدا نکردم.\n\n' : '') + head + '\n\n' + all.slice(0, 1500) + (all.length > 1500 ? '…' : '') + '\n\nدرباره‌اش سؤال بپرس.', src: 'پیوست', steps: ['خواندن روی همین دستگاه'] };
+        }
+      }
+    } catch (e) { r = { text: 'نشد: ' + e.message, src: 'خطا', steps: ['پردازش پیوست'] }; }
+    if (!r) r = { text: '', src: 'پیوست', steps: ['بررسی پیوست'] };
+    if (notes.length) r.text = [r.text, ...notes].filter(Boolean).join('\n\n');
+    wait.remove();
+    const a = { text: r.text, steps: r.steps, src: r.src };
+    chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a);
+    busy = false; $('send').disabled = false;
   }
   async function send(q) {
     q = q.trim(); if (!q || busy) return;
@@ -90,7 +170,7 @@
     if (!concept && !command && (!ns || /نتیجه نمی/.test(ns.text))) ns = FaLogic.solve(q) || ns; // تجزیه‌گر وقتی موتور ساده نتیجه نمی‌گیرد
     const proved = concept || ns;
     const own = bot.memory.taught.some(t => !t.note && HYB.norm(t.q.replace(/[؟?]/g, '')) === HYB.norm(q.replace(/[؟?]/g, '')));
-    const cited = !proved && !command && !own ? SOURCES.answer(q) : null;
+    const cited = !proved && !command && !own ? (ctx && SOURCES.within(q, ctx)) || SOURCES.answer(q) : null;
     if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
     else if (cited) r = cited;
     else if (lm.ready && ls.get('only', false) && !command) {
@@ -113,7 +193,7 @@
     busy = false; $('send').disabled = false;
   }
   const grow = () => { const t = $('inp'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
-  $('form').onsubmit = e => { e.preventDefault(); if (busy) return; const v = $('inp').value; $('inp').value = ''; grow(); send(v); };
+  $('form').onsubmit = e => { e.preventDefault(); if (busy) return; const v = $('inp').value; $('inp').value = ''; grow(); ATTACH.has() ? sendFiles(v.trim()) : send(v); };
   $('inp').oninput = grow;
   $('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('form').requestSubmit(); } };
   const chips = [['🧮 حساب', '(12+8)*3'], ['🧠 منطق', 'علی از رضا بزرگتر است. رضا از حسن بزرگتر است. آیا علی از حسن بزرگتر است؟'], ['📅 تاریخ', 'امروز چندمه'], ['🌫 فازی', 'منطق فازی چیست'], ['📚 مطالعه', 'چطور درس بخوانم'], ['✨ قابلیت‌ها', 'قابلیت ها']];
@@ -123,15 +203,15 @@
   $('emb').onclick = async () => { const b = $('emb'); b.disabled = true; try { await HYB.loadEmbeddings(p => p.progress && (b.textContent = Math.round(p.progress) + '٪')); b.textContent = 'امبدینگ فعال ✅'; } catch { b.disabled = false; b.textContent = 'ناموفق، دوباره'; } };
   $('lam').value = ls.get('lam', .8); $('lam').onchange = () => ls.set('lam', +$('lam').value);
   $('exptrain').onclick = () => { const t = HYB.trainData(bot.memory.taught); if (!t) return alert('هنوز چیزی یاد نداده‌اید.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/jsonl' })); a.download = 'my-taught-train.jsonl'; a.click(); };
-  $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ls.set('chat', chat); SKILLS.resetStory(); render(); };
+  $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ctx = null; ls.set('chat', chat); SKILLS.resetStory(); render(); };
   const count = () => $('count').textContent = learner.list().length + ' مورد';
   const editor = FaEditor(learner, count);
-  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); editor.open(); count(); $('dlg').showModal(); };
+  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); $('vision').checked = !!cfg.vision; editor.open(); count(); $('dlg').showModal(); };
   $('close').onclick = () => $('dlg').close();
   $('ok').onclick = () => {
     const u = $('url').value.trim();
     if (u && !/^https:\/\//.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(u)) return alert('آدرس باید با https:// شروع شود');
-    cfg = { url: u, key: $('key').value.trim(), model: $('model').value.trim() }; ls.set('cfg', cfg); mode(); $('dlg').close();
+    cfg = { url: u, key: $('key').value.trim(), model: $('model').value.trim(), vision: $('vision').checked }; ls.set('cfg', cfg); mode(); $('dlg').close();
   };
   $('exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...bot.memory, hyb: HYB.memory }, null, 2)], { type: 'application/json' })); a.download = 'alireza-yazdi-lm-memory.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $('imp').onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); bot.importMemory(o); if (o.hyb) HYB.restore(o.hyb); editor.open(); count(); } catch { alert('این فایل پشتیبان معتبر نیست'); } e.target.value = ''; };

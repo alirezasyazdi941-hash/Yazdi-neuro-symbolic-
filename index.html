@@ -19,7 +19,15 @@
 <main id="log"></main>
 <footer>
   <div id="chips"></div>
+  <div id="menu" hidden>
+    <label><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span>تصویر</span><input type="file" accept="image/*" multiple class="vh"></label>
+    <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>دوربین</span><input type="file" accept="image/*" capture="environment" class="vh"></label>
+    <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><span>فایل</span><input type="file" accept=".txt,.md,.pdf,.json,.jsonl,.csv,.js,.py,.html,.css" multiple class="vh"></label>
+    <label><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg><span>ویدیو و صدا</span><input type="file" accept="video/*,audio/*" multiple class="vh"></label>
+  </div>
+  <div id="tray" hidden></div>
   <form id="form" class="rim">
+    <button id="plus" type="button" aria-label="افزودن تصویر، فایل یا مدیا" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11l-8 8a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg></button>
     <textarea id="inp" rows="1" placeholder="پیامت را بنویس…"></textarea>
     <button id="send" aria-label="ارسال">↑</button>
   </form>
@@ -53,6 +61,7 @@
   <label>آدرس<input id="url" dir="ltr" placeholder="https://…/v1"></label>
   <label>کلید<input id="key" dir="ltr" type="password" autocomplete="off"></label>
   <label>نام مدل<input id="model" dir="ltr"></label>
+  <label class="chk"><input id="vision" type="checkbox"> تصویرها هم به این مدل فرستاده شوند (مدل باید بینایی داشته باشد)</label>
   <div class="row"><button id="ok" class="pri">ذخیره</button><button id="close">بستن</button></div>
 </dialog>
 <script src="knowledge.js"></script>
@@ -74,6 +83,7 @@
 <script src="mathx.js"></script>
 <script src="sources.js"></script>
 <script src="sources-ui.js"></script>
+<script src="attach.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

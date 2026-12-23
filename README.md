@@ -24,3 +24,6 @@ Run: GitHub Pages, all files in the repo root. Test: `node test.js`
 `reason.js`: and / or, proof by cases, truth-teller and liar puzzles. Test: `node test-reason.js`
 `mathx.js`: exact discrete math and linear algebra. `sources.js` / `sources-ui.js`: user sources (text, PDF, JSON) answered by quotation; `math-notes.json` is a starter note. Test: `node test-sources.js`
 Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (first-order logic and proof). Chat: `تجزیه: …`, `منطق: …`. Rule-based. Test: `node test-parser.js`
+
+## Attachments
+`attach.js`: images, camera, files and video/audio. Text inside images is read on the device with Tesseract.js (fas+eng, downloaded from jsDelivr on first use). Describing a picture needs an OpenAI-compatible vision model (settings checkbox). Video/audio are played, not analysed.
