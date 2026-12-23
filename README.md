@@ -33,3 +33,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Exam questions
 `exam.js`: paste 4-option questions (optional line `پاسخ: n`) for answers with evidence, abstention and a konkur score. Test: `node test-exam.js`
+
+## Manager model and lab
+`router.js`: tiny on-device classifier that maps free phrasing to math tools. `lab.js`: `ویکی: موضوع` adds Persian Wikipedia intros (CC BY-SA) to sources; `ساخت داده 2` downloads a math JSONL. Test: `node test-router.js`

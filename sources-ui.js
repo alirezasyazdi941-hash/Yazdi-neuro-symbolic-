@@ -25,6 +25,7 @@
     try { await db(s => s.put(d)); say(`افزوده شد: ${name}\nنمونه‌ی متن خوانده‌شده: ${d.chunks[0].slice(0, 120)}…`); }
     catch { say('افزوده شد، ولی مرورگر اجازه‌ی ذخیره نداد.'); }
   }
+  window.addSource = add;
   async function pdfText(file) {
     const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
     const pdfjs = await import(base + 'pdf.min.mjs').catch(() => { throw Error('کتابخانه‌ی PDF دانلود نشد؛ اینترنت یا VPN را بررسی کن'); });

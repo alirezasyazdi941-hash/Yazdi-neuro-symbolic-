@@ -197,7 +197,10 @@
     if (!concept && !command && (!ns || /نتیجه نمی/.test(ns.text))) ns = FaLogic.solve(q) || ns; // تجزیه‌گر وقتی موتور ساده نتیجه نمی‌گیرد
     let exam = null;
     if (EXAM.looksLike(q)) { await BOOK.ready; exam = await EXAM.run(q, [...SOURCES.all(), ...BOOK.passages()], cfg.url && cfg.model ? remote : null); }
-    const proved = exam || concept || ns;
+    const lab = await LAB.run(q);
+    let routed = null;
+    if (!lab && !exam && !concept && !ns && !command) { const c = ROUTER.command(q), m = c && MATHX.solve(c); if (m) routed = { ...m, steps: ['مدل مدیر این‌طور فهمید: ' + c, ...m.steps] }; }
+    const proved = lab || exam || concept || ns || routed;
     const own = bot.memory.taught.some(t => !t.note && HYB.norm(t.q.replace(/[؟?]/g, '')) === HYB.norm(q.replace(/[؟?]/g, '')));
     await BOOK.ready;
     const math = proved && ['ریاضی', 'منطق'].includes(proved.src);
