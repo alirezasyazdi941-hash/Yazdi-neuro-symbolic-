@@ -18,3 +18,7 @@ Run: GitHub Pages, all files in the repo root. Test: `node test.js`
 - `hybrid.js`: Persian normalizer (آ/ا, می‌شود variants), BM25 + trigram retrieval with fuzzy membership, learnable weight vector (👍/👎), taught synonyms/antonyms, conversation-topic follow-ups, export of taught memory as training data.
 - `llm-worker.js`: memory-augmented decoding (mixture of model and retrieved-passage copy distribution).
 - Research notes, decisions and results: `RESEARCH.md`. Reproduce: `node eval-retrieval.js`, `node eval-decoding.js 40`, `node test-hybrid.js`.
+
+## Learning from text
+`learn.js` turns pasted text into concepts, scales, Q/A pairs or notes; `editor.js` adds add/edit/delete in settings. Test: `node test-learn.js`
+`reason.js`: and / or, proof by cases, truth-teller and liar puzzles. Test: `node test-reason.js`

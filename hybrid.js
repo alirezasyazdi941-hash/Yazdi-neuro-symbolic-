@@ -111,6 +111,7 @@
     const same = members(x).filter(w => w !== nx).map(show), opp = antonyms(x).list.map(([w]) => show(w));
     const sc = scales.handle('مقیاس ' + x), own = (taught || []).find(t => norm(t.q.replace(/[؟?]/g, '').trim()) === nx);
     if (own) lines.push(own.a);
+    for (const t of (taught || []).filter(t => t.note && norm(t.q).startsWith(nx + ' ')).slice(0, 5)) lines.push(t.a);
     if (same.length) lines.push('هم‌معنی: ' + same.join('، '));
     if (opp.length) lines.push('متضاد: ' + opp.join('، '));
     if (sc) lines.push('مقیاس: ' + sc.text);
@@ -142,6 +143,7 @@
     for (const [k, v] of Object.entries(ant)) for (const f of ['متضاد {x} چیست؟', 'مخالف {x} چیست؟']) rows.push({ q: f.replace('{x}', k), a: v.join('، ') });
     return rows.map(r => JSON.stringify(r)).join('\n');
   }
-  const api = { scale, smalltalk, describe, antonyms, canon, trainData, follow, norm, search, concept, feedback, loadEmbeddings };
+  const restore = o => { for (const k of ['syn', 'ant', 'disp']) { const t = mem[k] || (mem[k] = {}); for (const x of Object.keys(t)) delete t[x]; Object.assign(t, (o && o[k]) || {}); } const c = mem.cmp || (mem.cmp = []); c.splice(0, c.length, ...((o && o.cmp) || [])); save(); };
+  const api = { memory: mem, save, restore, scale, smalltalk, describe, antonyms, canon, trainData, follow, norm, search, concept, feedback, loadEmbeddings };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HYB = api;
 })(typeof window !== 'undefined' ? window : globalThis);

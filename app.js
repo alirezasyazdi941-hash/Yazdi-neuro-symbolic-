@@ -5,6 +5,7 @@
     set(k, v) { try { localStorage.setItem('aylm.' + k, JSON.stringify(v)); } catch {} }
   };
   const bot = AYLM.create(KB, { load: () => ls.get('mem', null), save: v => ls.set('mem', v) });
+  const learner = FaLearn({ H: HYB, bot, saveBot: () => ls.set('mem', bot.memory) });
   let chat = ls.get('chat', []), cfg = ls.get('cfg', {}), busy = false;
   const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
@@ -84,12 +85,13 @@
     if (followed) u.q = q = asked;
     let r = null;
     const command = /^\s*(یاد[\s\u200c]*بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
-    const concept = HYB.smalltalk(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught);
+    const concept = HYB.smalltalk(q) || learner.chat(q) || REASON.solve(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught) || learner.infer(q);
     const proved = concept || (command ? null : NEUROSYM.solve(q));
     if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
     else if (lm.ready && ls.get('only', false) && !command) {
       const k = bot.answer(q), at = SKILLS.findAtlas(q);
       if (['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(k.src)) r = k; // حافظه و محاسبه بر حدس مدل مقدم است
+      else if ((r = await HYB.search(q, bot.memory.taught, []).catch(() => null))) r.fb = undefined;
       else try { r = await ownModel(q, at ? at.d.slice(0, 320) : ''); if (!at) r.text += '\n\n⚠️ منبعی برای این نداشتم؛ این حدس مدل است و ممکن است بی‌ربط باشد.'; } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
     } else {
       r = bot.answer(q);
@@ -115,19 +117,20 @@
     .forEach(([l, q]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => send(q); $('chips').appendChild(b); });
   $('emb').onclick = async () => { const b = $('emb'); b.disabled = true; try { await HYB.loadEmbeddings(p => p.progress && (b.textContent = Math.round(p.progress) + '٪')); b.textContent = 'امبدینگ فعال ✅'; } catch { b.disabled = false; b.textContent = 'ناموفق، دوباره'; } };
   $('lam').value = ls.get('lam', .8); $('lam').onchange = () => ls.set('lam', +$('lam').value);
-  $('exp').onclick = () => { const t = HYB.trainData(bot.memory.taught); if (!t) return alert('هنوز چیزی یاد نداده‌اید.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/jsonl' })); a.download = 'my-taught-train.jsonl'; a.click(); };
+  $('exptrain').onclick = () => { const t = HYB.trainData(bot.memory.taught); if (!t) return alert('هنوز چیزی یاد نداده‌اید.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/jsonl' })); a.download = 'my-taught-train.jsonl'; a.click(); };
   $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ls.set('chat', chat); SKILLS.resetStory(); render(); };
-  const count = () => $('count').textContent = bot.memory.taught.length + ' مورد';
-  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); count(); $('dlg').showModal(); };
+  const count = () => $('count').textContent = learner.list().length + ' مورد';
+  const editor = FaEditor(learner, count);
+  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); editor.open(); count(); $('dlg').showModal(); };
   $('close').onclick = () => $('dlg').close();
   $('ok').onclick = () => {
     const u = $('url').value.trim();
     if (u && !/^https:\/\//.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(u)) return alert('آدرس باید با https:// شروع شود');
     cfg = { url: u, key: $('key').value.trim(), model: $('model').value.trim() }; ls.set('cfg', cfg); mode(); $('dlg').close();
   };
-  $('exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(bot.memory, null, 2)], { type: 'application/json' })); a.download = 'alireza-yazdi-lm-memory.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-  $('imp').onchange = async e => { try { bot.importMemory(JSON.parse(await e.target.files[0].text())); count(); } catch { alert('این فایل پشتیبان معتبر نیست'); } e.target.value = ''; };
-  $('wipe').onclick = () => { if (confirm('همه چیزهایی که یادش داده‌ای پاک شود؟')) { bot.clear(); try { localStorage.removeItem('aylm.hyb'); } catch {} count(); } };
+  $('exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...bot.memory, hyb: HYB.memory }, null, 2)], { type: 'application/json' })); a.download = 'alireza-yazdi-lm-memory.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  $('imp').onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); bot.importMemory(o); if (o.hyb) HYB.restore(o.hyb); editor.open(); count(); } catch { alert('این فایل پشتیبان معتبر نیست'); } e.target.value = ''; };
+  $('wipe').onclick = () => { if (confirm('همه چیزهایی که یادش داده‌ای پاک شود؟')) { bot.clear(); HYB.restore({}); editor.open(); count(); } };
   $('mfile').onchange = async e => {
     const fs = [...e.target.files], j = fs.find(f => /\.json$/i.test(f.name)), b = fs.find(f => /\.bin$/i.test(f.name));
     e.target.value = '';
