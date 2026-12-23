@@ -84,12 +84,13 @@
     if (followed) u.q = q = asked;
     let r = null;
     const command = /^\s*(یاد[\s\u200c]*بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
-    const concept = HYB.concept(q);
+    const concept = HYB.smalltalk(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught);
     const proved = concept || (command ? null : NEUROSYM.solve(q));
     if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
     else if (lm.ready && ls.get('only', false) && !command) {
-      const at = SKILLS.findAtlas(q);
-      try { r = await ownModel(q, at ? at.d.slice(0, 320) : ''); } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
+      const k = bot.answer(q), at = SKILLS.findAtlas(q);
+      if (['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(k.src)) r = k; // حافظه و محاسبه بر حدس مدل مقدم است
+      else try { r = await ownModel(q, at ? at.d.slice(0, 320) : ''); if (!at) r.text += '\n\n⚠️ منبعی برای این نداشتم؛ این حدس مدل است و ممکن است بی‌ربط باشد.'; } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
     } else {
       r = bot.answer(q);
       if (!command && !['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(r.src)) { const h = await HYB.search(q, bot.memory.taught, window.CHUNKS).catch(() => null); if (h && h.src === 'درسنامه' && lm.ready) { try { const w = await ownModel(q, h.text.slice(0, 320), h.text); if (w.text && !/^مدل جوابی/.test(w.text)) h.text = w.text, h.src = 'مدل خودم + حافظه', h.steps = [...h.steps, 'رمزگشایی تقویت‌شده با حافظه (λ=' + ls.get('lam', .8) + ')']; } catch {} } if (h) r = h; }
@@ -141,6 +142,9 @@
   $('mdel').onclick = async () => { if (!confirm('مدل از این گوشی حذف شود؟')) return; stopModel(); try { await db('readwrite', s => s.delete('model')); } catch {} mode(); startMini().catch(() => {}); };
   $('only').checked = ls.get('only', false);
   $('only').onchange = e => { ls.set('only', e.target.checked); mode(); };
+  for (const x of [...bot.memory.taught]) {
+    if (/^با\s+\S+\s+هم[\s\u200c]*معنی\s+و\s+متضاد\s+\S+\s+است$/.test(x.a) && HYB.scale(x.q + ' ' + x.a)) { bot.memory.taught.splice(bot.memory.taught.indexOf(x), 1); ls.set('mem', bot.memory); }
+  }
   render(); mode();
   (async () => {
     try { const v = await db('readonly', s => s.get('model')); if (v) return await startModel(JSON.parse(await v.json.text()), await v.bin.arrayBuffer()); } catch { stopModel(); }

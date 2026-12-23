@@ -43,6 +43,23 @@
     return { text: t.d.text.slice(0, 700), src: t.d.mine ? 'تجربه' : 'درسنامه', fb: t.f,
       steps: ['نرمال‌سازی و توکن‌سازی', 'منبع: ' + t.d.title, `میزان تعلق: ${Math.round(t.m * 100)}٪ (${label(t.m)})`, qv ? 'BM25 + زیرواژه + امبدینگ' : 'BM25 + زیرواژه'] };
   }
+  const canon = w => { w = norm(w); for (let n = 0; syn[w] && syn[w] !== w && n < 10; n++) w = syn[w]; return w; };
+  const disp = mem.disp || (mem.disp = {});
+  const show = k => disp[k] || k;
+  // اعضای هم‌معنی یک واژه (خودش + همه‌ی هم‌ریشه‌ها)
+  const members = x => { const c = canon(x), all = new Set([...Object.keys(syn), ...Object.values(syn), ...Object.keys(mem.ant || {}), norm(x)]); return [...all].filter(w => canon(w) === c); };
+  // تضاد مستقیم + انتقال از راه هم‌معنی‌ها: x≈m ، m↔a ، a≈a' ⇒ x↔a و x↔a'
+  function antonyms(x) {
+    const ant = mem.ant || {}, nx = norm(x), out = new Map(), conflicts = [];
+    const put = (w, via) => { if (canon(w) === canon(x)) { conflicts.push(show(w)); return; } if (!out.has(w)) out.set(w, via); };
+    for (const a of ant[nx] || []) put(norm(a), null);
+    for (const m of members(x)) for (const a of ant[m] || []) {
+      const direct = m === nx;
+      put(norm(a), direct ? null : `${show(nx)} ≈ ${show(m)} ، ${show(m)} ↔ ${a}`);
+      for (const a2 of members(a)) if (a2 !== norm(a)) put(a2, `${direct ? '' : show(nx) + ' ≈ ' + show(m) + ' ، '}${show(m)} ↔ ${a} ، ${a} ≈ ${show(a2)}`);
+    }
+    return { list: [...out], conflicts };
+  }
   function concept(q) {
     const ant = mem.ant || (mem.ant = {});
     const t = q.replace(/\u200c/g, ' ').trim();
@@ -52,6 +69,8 @@
       for (const part of add[1].split(/[،,؛\n]+/)) {
         const [a, b, more] = part.split('=').map(x => x.trim());
         if (!a || !b || more !== undefined || norm(a) === norm(b)) continue;
+        if (canon(a) === canon(b)) { ok.push(`⚠️ «${a}» و «${b}» هم‌معنی ثبت شده‌اند، نمی‌توانند متضاد باشند`); continue; }
+        disp[norm(a)] = a; disp[norm(b)] = b;
         for (const [x, y] of [[a, b], [b, a]]) { const k = norm(x); ant[k] = (Object.hasOwn(ant, k) ? ant[k] : []).filter(v => norm(v) !== norm(y)).concat(y); }
         ok.push(`${a} ↔ ${b}`);
       }
@@ -60,15 +79,42 @@
     }
     const ask = /^(?:متضاد|مخالف)\s+(.+?)(?:\s+(?:چیست|چیه|چی است|چی میشود|چی می شود))?\s*[؟?]?$/.exec(t);
     if (ask) {
-      const k = norm(ask[1]);
-      if (Object.hasOwn(ant, k)) return { text: `متضاد «${ask[1]}»: ${ant[k].join('، ')}`, steps: ['جستجو در شبکه مفهومی'], src: 'مفهوم' };
+      const r = antonyms(ask[1]), dir = r.list.filter(([, v]) => !v).map(([w]) => show(w)), inf = r.list.filter(([, v]) => v);
+      if (dir.length || inf.length) return { text: (dir.length ? `متضاد «${ask[1]}»: ${dir.join('، ')}` : `متضاد مستقیم «${ask[1]}» ثبت نشده، اما:`) + (inf.length ? `\nاز راه هم‌معنی‌ها: ${inf.map(([w]) => show(w)).join('، ')}` : '') + (r.conflicts.length ? `\n⚠️ تعارض در داده: ${r.conflicts.join('، ')}` : ''),
+        steps: ['جستجو در شبکه مفهومی', ...inf.map(([w, v]) => `استنتاج: ${v}`)], src: 'مفهوم' };
     }
     const m = /^\s*هم\s*معنی\s*:?\s*(\S+)\s*=\s*(\S+)\s*$/.exec(q.replace(/\u200c/g, ' '));
     if (!m) return null;
     const [a] = N.tokenize(norm(m[1])), [b] = N.tokenize(norm(m[2]));
     if (!a || !b || a === b) return { text: 'این دو واژه از نظر من یکی هستند یا قابل ثبت نیستند.', steps: ['توکن‌سازی'], src: 'مفهوم' };
-    syn[a] = syn[b] || b; save();
+    if (canon(a) === canon(b)) return { text: 'این دو از قبل هم‌معنی ثبت شده‌اند.', steps: ['شبکه مفهومی'], src: 'مفهوم' };
+    const A = members(a), B = members(b);
+    if (A.some(x => (mem.ant?.[x] || []).some(y => B.includes(norm(y))))) return { text: `⚠️ نمی‌شود: «${m[1]}» و «${m[2]}» (یا هم‌معنی‌هایشان) متضاد ثبت شده‌اند.`, steps: ['بررسی تعارض'], src: 'مفهوم' };
+    disp[a] = m[1]; disp[b] = m[2]; const root_ = canon(b); for (const x of A) if (x !== root_) syn[x] = root_; save();
     return { text: `ثبت شد: «${m[1]}» هم‌معنی «${m[2]}» است.`, steps: ['افزودن به شبکه مفهومی'], src: 'مفهوم' };
+  }
+  const Scales = root.FaScales || require('./scales.js');
+  const scales = Scales({ mem, norm, members, show, disp, save, concept });
+  const scale = q => scales.handle(q);
+  const smalltalk = q => {
+    const t = norm(q).replace(/[!.،؟?]/g, '').trim();
+    const say = text => ({ text, steps: ['گفتگوی روزمره'], src: 'گفتگو' });
+    if (!/[\p{L}\p{N}]/u.test(t) && /\p{Extended_Pictographic}/u.test(q)) return say(/👎/.test(q) ? 'متأسفم. بگو کجایش اشتباه بود تا یاد بگیرم.' : 'ممنون 🙂');
+    if (/^(افرین|ممنون|مرسی|عالی|دمت گرم|احسنت|خوبه|عالی بود)$/.test(t)) return say('خوشحالم که خوب بود 🙂');
+    return null;
+  };
+  // «X چیست؟» از روی آموخته‌ها (هم‌معنی، متضاد، مقیاس)
+  function describe(q, taught) {
+    const m = /^(\S+)\s+(?:چیست|چیه|چه چیزی (?:است|هست)|یعنی (?:چه|چی))\s*[؟?]*$/.exec(q.replace(/\u200c/g, ' ').trim());
+    if (!m) return null;
+    const x = m[1], nx = norm(x), lines = [];
+    const same = members(x).filter(w => w !== nx).map(show), opp = antonyms(x).list.map(([w]) => show(w));
+    const sc = scales.handle('مقیاس ' + x), own = (taught || []).find(t => norm(t.q.replace(/[؟?]/g, '').trim()) === nx);
+    if (own) lines.push(own.a);
+    if (same.length) lines.push('هم‌معنی: ' + same.join('، '));
+    if (opp.length) lines.push('متضاد: ' + opp.join('، '));
+    if (sc) lines.push('مقیاس: ' + sc.text);
+    return lines.length ? { text: `«${x}»\n` + lines.join('\n'), steps: ['خواندن از آموخته‌های خودت'], src: 'مفهوم' } : null;
   }
   // حافظه گفتگو: ضمیرها را با موضوع قبلی جایگزین می‌کند
   function follow(q, history) {
@@ -96,6 +142,6 @@
     for (const [k, v] of Object.entries(ant)) for (const f of ['متضاد {x} چیست؟', 'مخالف {x} چیست؟']) rows.push({ q: f.replace('{x}', k), a: v.join('، ') });
     return rows.map(r => JSON.stringify(r)).join('\n');
   }
-  const api = { trainData, follow, norm, search, concept, feedback, loadEmbeddings };
+  const api = { scale, smalltalk, describe, antonyms, canon, trainData, follow, norm, search, concept, feedback, loadEmbeddings };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HYB = api;
 })(typeof window !== 'undefined' ? window : globalThis);
