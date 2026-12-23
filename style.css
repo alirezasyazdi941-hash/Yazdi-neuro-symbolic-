@@ -39,9 +39,11 @@ dialog input{width:100%;font-size:16px;background:var(--bg);color:var(--tx);bord
 dialog{max-height:88dvh;overflow-y:auto}
 dialog label.chk{display:flex!important;gap:10px;align-items:center;min-height:44px}dialog label.chk input{width:22px;height:22px;margin:0;accent-color:var(--c2)}
 
-#ltext,#lfind{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px;border-radius:10px;background:transparent;color:inherit;border:1px solid #8886}
+#ltext,#lfind,#stext,#sname{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px;border-radius:10px;background:transparent;color:inherit;border:1px solid #8886}
 #llist{max-height:40vh;overflow:auto;margin:8px 0}
 .litem{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #8883}
 .litem span{flex:1;min-width:0;overflow-wrap:anywhere}
 #lmsg{white-space:pre-line}
 [hidden]{display:none!important}
+#slist{max-height:30vh;overflow:auto}
+#smsg{white-space:pre-line}

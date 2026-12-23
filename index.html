@@ -36,6 +36,14 @@
   <div class="row"><button id="exp">پشتیبان</button><label class="btn">بازگردانی<input id="imp" type="file" accept=".json" hidden></label><button id="wipe">پاک کردن</button></div>
   <div class="row"><button id="emb">فعال‌سازی امبدینگ (دانلود)</button></div>
   <div class="row"><button id="exptrain">خروجی داده آموزشی از آموخته‌ها</button></div>
+  <h4>منابع</h4>
+  <p>متن، PDF متنی، JSON یا JSONL. فقط روی همین گوشی می‌ماند. جواب از روی منبع نقل می‌شود؛ منبع معتبر انتخاب کن.</p>
+  <label>دسته<select id="scat"><option>عمومی</option><option>ریاضی</option><option>پزشکی</option></select></label>
+  <input id="sname" placeholder="نام منبع">
+  <textarea id="stext" rows="3" placeholder="متن منبع را بچسبان…"></textarea>
+  <div class="row"><button id="sadd" class="pri" type="button">افزودن متن</button><label class="btn">فایل<input id="sfile" type="file" multiple accept=".txt,.md,.pdf,.json,.jsonl" hidden></label><button id="smath" type="button">جزوه ریاضی</button></div>
+  <p id="smsg"></p>
+  <div id="slist"></div>
   <h4>مدل خودم — <span id="mstat">وصل نیست</span></h4>
   <p>یک مدل کوچک (۴ میلیون پارامتر) داخل برنامه هست و خودش روشن می‌شود. برای مدل بزرگ‌ترت، از Drive یا Files هر دو فایل <b dir="ltr">model.bin</b> و <b dir="ltr">model.json</b> را با هم انتخاب کن. یک بار کافی است؛ روی همین گوشی می‌ماند و جایی آپلود نمی‌شود.</p>
   <div class="row"><label class="btn pri">انتخاب مدل<input id="mfile" type="file" multiple hidden></label><button id="mdel">حذف مدل</button></div>
@@ -58,8 +66,14 @@
 <script src="scales.js"></script>
 <script src="hybrid.js"></script>
 <script src="reason.js"></script>
+<script src="fa-lex.js"></script>
+<script src="fa-parse.js"></script>
+<script src="fa-logic.js"></script>
 <script src="learn.js"></script>
 <script src="editor.js"></script>
+<script src="mathx.js"></script>
+<script src="sources.js"></script>
+<script src="sources-ui.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

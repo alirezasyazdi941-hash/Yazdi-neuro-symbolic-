@@ -207,6 +207,6 @@
   function solve(q) {
     try { const t = norm(q); return knights(t) || logic(t); } catch { return null; }
   }
-  const api = { solve };
+  const api = { solve, solver };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.REASON = api;
 })(typeof window !== 'undefined' ? window : globalThis);

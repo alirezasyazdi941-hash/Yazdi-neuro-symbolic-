@@ -85,19 +85,24 @@
     if (followed) u.q = q = asked;
     let r = null;
     const command = /^\s*(یاد[\s\u200c]*بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
-    const concept = HYB.smalltalk(q) || learner.chat(q) || REASON.solve(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught) || learner.infer(q);
-    const proved = concept || (command ? null : NEUROSYM.solve(q));
+    const concept = HYB.smalltalk(q) || learner.chat(q) || FaLogic.chat(q) || MATHX.solve(q) || REASON.solve(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught) || learner.infer(q);
+    let ns = concept || command ? null : NEUROSYM.solve(q);
+    if (!concept && !command && (!ns || /نتیجه نمی/.test(ns.text))) ns = FaLogic.solve(q) || ns; // تجزیه‌گر وقتی موتور ساده نتیجه نمی‌گیرد
+    const proved = concept || ns;
+    const own = bot.memory.taught.some(t => !t.note && HYB.norm(t.q.replace(/[؟?]/g, '')) === HYB.norm(q.replace(/[؟?]/g, '')));
+    const cited = !proved && !command && !own ? SOURCES.answer(q) : null;
     if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
+    else if (cited) r = cited;
     else if (lm.ready && ls.get('only', false) && !command) {
       const k = bot.answer(q), at = SKILLS.findAtlas(q);
       if (['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(k.src)) r = k; // حافظه و محاسبه بر حدس مدل مقدم است
       else if ((r = await HYB.search(q, bot.memory.taught, []).catch(() => null))) r.fb = undefined;
-      else try { r = await ownModel(q, at ? at.d.slice(0, 320) : ''); if (!at) r.text += '\n\n⚠️ منبعی برای این نداشتم؛ این حدس مدل است و ممکن است بی‌ربط باشد.'; } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
+      else if (!at || SOURCES.isMedical(q)) r = { text: 'برای این سؤال منبعی ندارم و حدس نمی‌زنم.\nدر ⚙︎ ← منابع، متن یا PDF معتبر اضافه کن.', src: 'نمی‌دانم', steps: ['حافظه و منابع بررسی شد'] };
+      else try { r = await ownModel(q, at.d.slice(0, 320)); } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
     } else {
       r = bot.answer(q);
       if (!command && !['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(r.src)) { const h = await HYB.search(q, bot.memory.taught, window.CHUNKS).catch(() => null); if (h && h.src === 'درسنامه' && lm.ready) { try { const w = await ownModel(q, h.text.slice(0, 320), h.text); if (w.text && !/^مدل جوابی/.test(w.text)) h.text = w.text, h.src = 'مدل خودم + حافظه', h.steps = [...h.steps, 'رمزگشایی تقویت‌شده با حافظه (λ=' + ls.get('lam', .8) + ')']; } catch {} } if (h) r = h; }
-      if (r.unknown && lm.ready) { try { r = await ownModel(q, ''); r.text += '\n\n⚠️ خارج از دانش مطمئن من بود؛ این حدس مدل است و ممکن است غلط باشد.'; } catch (e) { r.text = 'مدل خطا داد: ' + e.message; } }
-    }
+          }
     if (r.unknown && !lm.ready && cfg.url && cfg.model) {
       const w = bubble({ text: 'دارم فکر می‌کنم…' });
       try { r = await remote(); } catch (e) { r = { text: 'به مدل بزرگ وصل نشدم (' + e.message + '). آدرس، کلید یا اینترنت را چک کن.', src: 'خطا', steps: ['درخواست ناموفق'] }; }
