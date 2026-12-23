@@ -29,10 +29,13 @@
       if (want && same.length === 1) return { pick: same[0], why: 'مقایسه‌ی جدول درستی همه‌ی گزینه‌ها' };
     }
     const r = M.solve(q.stem.replace(/(حاصل|مقدار)\s+/, '').replace(/\s*(کدام است|برابر است با|چقدر است)\s*[؟?]?$/, ''));
-    if (!r) return null;
+    const R = root.ROUTER || (typeof require === 'function' ? require('./router.js') : null);
+    const alt = () => { const c = R && R.command(q.stem.replace(/کدام است|چقدر است/g, 'چقدر است')); return c && M.solve(c); };
+    const got = r || M.solve(q.stem.replace(/ ماتریس/, '').replace(/\s*(کدام است|چقدر است)\s*[؟?]?$/, '')) || alt();
+    if (!got) return null;
     const flat = s => en(s).replace(/\s/g, '').replace(/^[a-z]=|^دترمینان=|^رتبه=/i, '');
-    const same = q.options.map((o, i) => flat(o) === flat(r.text) ? i : -1).filter(i => i >= 0);
-    return same.length === 1 ? { pick: same[0], why: 'محاسبه‌ی دقیق: ' + r.text } : null;
+    const same = q.options.map((o, i) => flat(o) === flat(got.text) ? i : -1).filter(i => i >= 0);
+    return same.length === 1 ? { pick: same[0], why: 'محاسبه‌ی دقیق: ' + got.text } : null;
   }
 
   // ۲) شواهد: BM25 در سطح تکه + امتیاز مجاورت واژه‌ها
@@ -54,7 +57,7 @@
       const at = hitO.flatMap(w => d.t.map((x, i) => x === w ? i : -1).filter(i => i >= 0));
       const near = Math.max(...at.map(i => { const win = new Set(d.t.slice(Math.max(0, i - 12), i + 13)); return (hitS.filter(w => win.has(w)).length / (S.length || 1)) + hitO.filter(w => win.has(w)).length / O.length; }));
       const score = hitS.reduce((a, w) => a + bm(w), 0) + 2 * hitO.reduce((a, w) => a + bm(w), 0) * hitO.length / O.length + 3 * near;
-      if (score > best.score) best = { score, cover: hitO.length / O.length, doc: d };
+      if (score > best.score) best = { score, cover: hitO.length / O.length, stem: hitS.length / (S.length || 1), doc: d };
     }
     return best;
   }
@@ -67,7 +70,7 @@
       return order.slice(0, -1).every(i => s[i].cover >= .8) && s[low].cover < .5 ? { pick: low, conf: 'کم', why: 'تنها گزینه‌ی بی‌پشتوانه', evidence: s[order[0]].doc } : { pick: null, evidence: s[order[0]].doc };
     }
     const [a, b] = [s[order[0]], s[order[1]]], margin = a.score ? (a.score - b.score) / a.score : 0;
-    if (a.cover < .6 || margin < .12) return { pick: null, evidence: a.doc };
+    if (a.cover < .6 || a.stem < .5 || margin < .12) return { pick: null, evidence: a.doc };
     return { pick: order[0], conf: margin > .35 && a.cover === 1 ? 'زیاد' : 'متوسط', why: `پشتوانه در منبع (فاصله از گزینه‌ی بعدی ${Math.round(margin * 100)}٪)`, evidence: a.doc };
   }
 
