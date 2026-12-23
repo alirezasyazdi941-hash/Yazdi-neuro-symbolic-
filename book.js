@@ -40,7 +40,7 @@
     o.onerror = () => no(o.error);
     o.onsuccess = () => { const t = o.result.transaction(store, mode), r = fn(t.objectStore(store)); t.oncomplete = () => { o.result.close(); ok(r.result); }; t.onabort = t.onerror = () => { o.result.close(); no(t.error); }; };
   });
-  let book = null, pages = [], doc = null, running = false, stop = false;
+  let book = null, pages = [], doc = null, running = false, stop = false, job = null;
 
   async function open() {
     if (doc) return doc;
@@ -89,6 +89,7 @@
   async function add(file, say) {
     if (running) return say('هنوز کتاب قبلی را می‌خوانم. اول بنویس: توقف کتاب');
     const same = book && book.name === file.name && book.size === file.size;
+    if (!same && book && !confirm('کتاب قبلی «' + book.name + '» حذف و این فایل جایگزین شود؟')) return say('کتاب قبلی نگه داشته شد.');
     if (!same) {
       await db('page', 'readwrite', s => s.clear()); pages = []; doc = null;
       book = { name: file.name, size: file.size, blob: new Blob([await file.arrayBuffer()], { type: 'application/pdf' }), total: 0 };
@@ -97,7 +98,12 @@
       catch { say('حافظه‌ی مرورگر اجازه‌ی ذخیره نداد؛ با بستن صفحه کتاب پاک می‌شود.'); }
       navigator.storage?.persist?.();
     }
-    read(say);
+    job = read(say);
+  }
+  async function remove() {
+    stop = true; await job;
+    await db('page', 'readwrite', s => s.clear()); await db('file', 'readwrite', s => s.clear());
+    book = null; pages = []; doc = null;
   }
   function answer(q) {
     const hits = search(pages, q);
@@ -110,7 +116,7 @@
     const s = en(q).replace(/\u200c/g, ' ').trim(), m = /^صفحه ?(\d+)$/.exec(s);
     const reply = (text, extra) => ({ text, src: 'کتاب', steps: ['دستور کتاب'], ...extra });
     if (/^(توقف|ایست) کتاب$/.test(s)) { stop = true; return reply('بعد از صفحه‌ی فعلی متوقف می‌شوم.'); }
-    if (/^ادامه کتاب$/.test(s)) { if (!book) return reply(status()); read(say); return reply('ادامه می‌دهم. ' + status()); }
+    if (/^ادامه کتاب$/.test(s)) { if (!book) return reply(status()); job = running ? job : read(say); return reply('ادامه می‌دهم. ' + status()); }
     if (/^وضعیت کتاب$/.test(s)) return reply(status());
     if (m && book) return +m[1] >= 1 && +m[1] <= book.total ? reply(`صفحه‌ی ${fa(+m[1])} از ${fa(book.total)}`, { pages: [+m[1]] }) : reply('این شماره‌ی صفحه در فایل نیست.');
     return null;
@@ -119,5 +125,5 @@
     book = await db('file', 'readonly', s => s.get('book')) || null;
     if (book) pages = await db('page', 'readonly', s => s.getAll());
   })().catch(() => {});
-  root.BOOK = { add, answer, command, image, ready, has: () => !!book };
+  root.BOOK = { add, answer, command, image, remove, status, ready, has: () => !!book };
 })(typeof window !== 'undefined' ? window : globalThis);

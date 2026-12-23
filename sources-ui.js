@@ -20,7 +20,7 @@
   }
   async function add(name, text, json) {
     const d = SOURCES.make(name, $('scat').value, text, json);
-    if (!d.chunks.length) throw Error('متنی پیدا نشد (PDF تصویری خوانده نمی‌شود)');
+    if (!d.chunks.length) throw Error('متنی پیدا نشد');
     docs.push(d); draw();
     try { await db(s => s.put(d)); say(`افزوده شد: ${name}\nنمونه‌ی متن خوانده‌شده: ${d.chunks[0].slice(0, 120)}…`); }
     catch { say('افزوده شد، ولی مرورگر اجازه‌ی ذخیره نداد.'); }
@@ -41,9 +41,16 @@
   $('sfile').onchange = async e => {
     for (const f of [...e.target.files]) {
       try {
-        if (f.size > 20e6) throw Error('فایل بزرگ‌تر از ۲۰ مگابایت است');
-        const pdf = /\.pdf$/i.test(f.name);
-        await add(f.name, pdf ? await pdfText(f) : await f.text(), /\.jsonl?$/i.test(f.name));
+        const cap = /\.pdf$/i.test(f.name) ? 80 : 20;
+        if (f.size > cap * 1e6) throw Error('فایل بزرگ‌تر از ' + cap + ' مگابایت است');
+        if (f.type.startsWith('image/')) {
+          say('خواندن متن تصویر… (بار اول کمی طول می‌کشد)');
+          await add(f.name, await ATTACH.ocr(f, p => say('خواندن متن تصویر: ' + p + '٪')));
+        } else if (/\.pdf$/i.test(f.name)) {
+          const t = await pdfText(f);
+          if (t.trim().length > 200) await add(f.name, t);
+          else { await BOOK.ready; await BOOK.add(f, say); } // اسکن: صفحه‌به‌صفحه در بخش «کتاب»
+        } else await add(f.name, await f.text(), /\.jsonl?$/i.test(f.name));
       } catch (x) { say(f.name + ': ' + x.message); }
     }
     e.target.value = '';

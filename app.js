@@ -237,7 +237,9 @@
   $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ctx = null; ls.set('chat', chat); SKILLS.resetStory(); render(); };
   const count = () => $('count').textContent = learner.list().length + ' مورد';
   const editor = FaEditor(learner, count);
-  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); $('vision').checked = !!cfg.vision; editor.open(); count(); $('dlg').showModal(); };
+  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); $('vision').checked = !!cfg.vision; editor.open(); count(); bookStat(); $('dlg').showModal(); };
+  const bookStat = () => BOOK.ready.then(() => { $('bstat').textContent = BOOK.status(); $('bdel').disabled = !BOOK.has(); });
+  $('bdel').onclick = async () => { if (!confirm('کتاب و متن خوانده‌شده‌ی آن حذف شود؟')) return; try { await BOOK.remove(); } catch { alert('حذف نشد؛ دوباره امتحان کن'); } bookStat(); };
   $('close').onclick = () => $('dlg').close();
   $('ok').onclick = () => {
     const u = $('url').value.trim();
