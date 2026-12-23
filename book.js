@@ -7,7 +7,19 @@
   const STOP = new Set(clean('از به با در را که و یا این آن است هست چیست چیه چی چه برای من تو یک رو بگو لطفا درباره مورد یعنی توضیح بده دهید ها های چطور چگونه آیا می شود کنم کن دارد کتاب جزوه تعریف مثال قضیه').split(' '));
   const tok = s => clean(s).replace(/[^\p{L}\p{N} ]/gu, ' ').split(' ').map(w => w.replace(/(هایی|های|ها)$/, '')).filter(w => w.length > 1 && !STOP.has(w));
 
+  // پرسش تعریف: خطی که واقعاً چیزی را تعریف می‌کند، نه تمرین
+  const EXERCISE = /(نشان دهید|ثابت کنید|تحقیق کنید|تعیین کنید|بیابید|چند .*دارد|تمرین)/;
+  const DEFINES = /(^ ?تعریف|می ?نامیم|می ?گوییم|می ?گویند|نامیده می ?شود|گوییم|عبارت است از)/;
+  function definition(text, q) {
+    const words = [...new Set(tok(q))], lines = text.split('\n').map(x => x.trim()).filter(Boolean);
+    for (let i = 0; i < lines.length; i++) {
+      const block = lines.slice(i, i + 3).join(' '), have = new Set(tok(block));
+      if (DEFINES.test(clean(lines[i])) && !EXERCISE.test(clean(block)) && words.every(w => have.has(w))) return i;
+    }
+    return -1;
+  }
   function search(pages, q, k = 3) {
+    if (/تعریف|یعنی چه/.test(clean(q))) pages = pages.filter(p => definition(p.text, q) >= 0);
     const words = [...new Set(tok(q))];
     if (!words.length || !pages.length) return [];
     const bm = new S.BM25(pages.map(p => p.text), tok).scores(q.replace(/تعریف|مثال|قضیه/g, ''));
@@ -22,7 +34,9 @@
     const lines = text.split('\n').map(x => x.trim()).filter(Boolean), words = tok(q);
     const kind = (clean(q).match(/تعریف|مثال|قضیه/) || [])[0];
     let best = 0, top = -1;
-    lines.forEach((l, i) => {
+    const def = /تعریف|یعنی چه/.test(clean(q)) ? definition(text, q) : -1;
+    if (def >= 0) best = def;
+    else lines.forEach((l, i) => {
       const near = new Set(tok(lines.slice(i, i + 3).join(' ')));
       const s = words.filter(w => near.has(w)).length + (kind && clean(l).startsWith(kind) ? 1 : 0);
       if (s > top) top = s, best = i;
@@ -30,7 +44,7 @@
     const out = lines.slice(best).join('\n');
     return out.length > size ? out.slice(0, size) + '…' : out;
   }
-  if (typeof module !== 'undefined' && module.exports) return void (module.exports = { search, snippet, tok });
+  if (typeof module !== 'undefined' && module.exports) return void (module.exports = { search, snippet, tok, definition });
 
   /* ---- مرورگر ---- */
   const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';

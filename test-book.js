@@ -7,3 +7,11 @@ ok(B.search(pages, 'رابطه بازگشتی همگن')[0]?.n === 2, 'رابط�
 ok(!B.search(pages, 'پایتخت فرانسه کجاست').length, 'خارج از کتاب');
 ok(B.snippet(pages[0].text, 'تعریف درخت').startsWith('تعریف'), 'برش از تعریف');
 process.exit(f ? 1 : 0);
+
+// پرسش تعریف نباید صفحه‌ی تمرین را بیاورد
+{
+  const B = require('./book.js'), ex = { n: 93, text: 'الف) نشان دهید R یک رابطه هم‌ارزی روی A است.\nب) رده‌های هم‌ارزی را تعیین کنید.' },
+    def = { n: 80, text: 'مقدمه فصل\nتعریف ۳: رابطه R را رابطه هم‌ارزی می‌نامیم هرگاه بازتابی، متقارن و تعدی باشد.\nمثال' };
+  const q = 'تعریف رابطه هم ارزی چیست ؟', h = B.search([ex, def], q), ok = h.length === 1 && h[0].n === 80 && B.snippet(h[0].text, q).startsWith('تعریف') && !B.search([ex], q).length;
+  console.log(ok ? '✓' : '✗', 'تعریف به جای تمرین'); if (!ok) process.exit(1);
+}
