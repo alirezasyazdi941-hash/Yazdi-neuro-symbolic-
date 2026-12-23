@@ -27,3 +27,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Attachments
 `attach.js`: images, camera, files and video/audio. Text inside images is read on the device with Tesseract.js (fas+eng, downloaded from jsDelivr on first use). Describing a picture needs an OpenAI-compatible vision model (settings checkbox). Video/audio are played, not analysed.
+
+## Book reading (scanned PDF)
+`book.js`: attach a PDF in chat. Scanned pages are read on the device with Tesseract (fas+eng) and kept in IndexedDB; answers quote the page and show its image. Reading is resumable. OCR garbles formulas, so check the page image. Do not commit copyrighted books to the repo. Test: `node test-book.js`

@@ -26,6 +26,15 @@
       d.prepend(box);
     }
     if (m.fb) for (const [t, good] of [['👍', true], ['👎', false]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { HYB.feedback(m.fb, good); d.querySelectorAll('button').forEach(x => x.disabled = true); }; d.appendChild(b); }
+    for (const n of m.pages || []) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '📄 صفحه ' + n.toLocaleString('fa');
+      b.onclick = async () => {
+        b.disabled = true;
+        try { const i = new Image(); i.src = await BOOK.image(n); i.alt = 'صفحه ' + n; i.style.cssText = 'display:block;width:100%;margin-top:8px;border-radius:8px'; d.style.maxWidth = '100%'; b.after(i); }
+        catch (e) { b.disabled = false; alert(e.message); }
+      };
+      d.appendChild(b);
+    }
     $('log').appendChild(d); $('log').scrollTop = 1e9; return d;
   }
   function render() {
@@ -87,6 +96,20 @@
       return { text, src: cfg.model, steps: ['موتور داخلی جواب نداشت', 'ارسال به مدل بزرگ'] };
     } finally { clearTimeout(t); }
   }
+  /* ---- کتاب ---- */
+  function bookSay() { let el = null; return t => { if (!el || !el.isConnected) el = bubble({ text: t }); else el.querySelector('.txt').textContent = t; }; }
+  async function fromBook(q) {
+    await BOOK.ready;
+    const hit = BOOK.answer(q);
+    if (!hit) return null;
+    const { hits, ...r } = hit;
+    if (cfg.url && cfg.model) try { // مدل بزرگ: توضیح و حل، فقط بر پایه‌ی صفحه‌های پیدا شده
+      const prompt = 'فقط بر پایه‌ی این صفحه‌های کتاب جواب بده، مرحله‌به‌مرحله توضیح بده و شماره‌ی صفحه را بگو. اگر جواب در آن‌ها نیست، صریح بگو.\n\n' + hits.map(h => 'صفحه ' + h.n + ':\n' + h.text.slice(0, 2500)).join('\n\n') + '\n\nپرسش: ' + q;
+      const big = await remote(cfg.vision ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: await BOOK.image(hits[0].n) } }] : prompt);
+      return { ...r, text: big.text, src: 'کتاب + ' + cfg.model };
+    } catch (e) { r.steps.push('مدل بزرگ در دسترس نبود: ' + e.message); }
+    return r;
+  }
   /* ---- پیام همراه پیوست ---- */
   const vision = () => cfg.vision && cfg.url && cfg.model;
   const SOLVE = /حل|حساب|جواب|چند|محاسبه/;
@@ -120,7 +143,11 @@
     try {
       for (const it of items) {
         try {
-          if (it.kind === 'image') {
+          if (/\.pdf$/i.test(it.file.name)) {
+            say('کتاب را باز می‌کنم…');
+            await BOOK.ready; await BOOK.add(it.file, bookSay());
+            notes.push('«' + it.file.name + '» را دارم صفحه‌به‌صفحه می‌خوانم و روی همین گوشی نگه می‌دارم. همین حالا هم می‌توانی از صفحه‌های خوانده‌شده بپرسی.\nدستورها: وضعیت کتاب · توقف کتاب · ادامه کتاب · صفحه ۱۲۰' + (q ? '\n\nسؤالت را بعد از خوانده‌شدن چند صفحه دوباره بفرست.' : ''));
+          } else if (it.kind === 'image') {
             if (vision()) images.push(await ATTACH.dataURL(it.file, 1600, .85));
             else {
               say('دارم متن تصویر را می‌خوانم… (بار اول کمی طول می‌کشد)');
@@ -170,8 +197,12 @@
     if (!concept && !command && (!ns || /نتیجه نمی/.test(ns.text))) ns = FaLogic.solve(q) || ns; // تجزیه‌گر وقتی موتور ساده نتیجه نمی‌گیرد
     const proved = concept || ns;
     const own = bot.memory.taught.some(t => !t.note && HYB.norm(t.q.replace(/[؟?]/g, '')) === HYB.norm(q.replace(/[؟?]/g, '')));
-    const cited = !proved && !command && !own ? (ctx && SOURCES.within(q, ctx)) || SOURCES.answer(q) : null;
-    if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
+    await BOOK.ready;
+    const math = proved && ['ریاضی', 'منطق'].includes(proved.src);
+    const fromPdf = BOOK.command(q, bookSay()) || (!math && !command && !own && !HYB.smalltalk(q) ? await fromBook(q) : null);
+    const cited = !fromPdf && !proved && !command && !own ? (ctx && SOURCES.within(q, ctx)) || SOURCES.answer(q) : null;
+    if (fromPdf) r = fromPdf;
+    else if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
     else if (cited) r = cited;
     else if (lm.ready && ls.get('only', false) && !command) {
       const k = bot.answer(q), at = SKILLS.findAtlas(q);
@@ -188,7 +219,7 @@
       try { r = await remote(); } catch (e) { r = { text: 'به مدل بزرگ وصل نشدم (' + e.message + '). آدرس، کلید یا اینترنت را چک کن.', src: 'خطا', steps: ['درخواست ناموفق'] }; }
       w.remove();
     }
-    const a = { text: r.text, steps: followed ? ['حافظه گفتگو: ' + q, ...(r.steps || [])] : r.steps, src: r.src, fb: r.fb };
+    const a = { text: r.text, steps: followed ? ['حافظه گفتگو: ' + q, ...(r.steps || [])] : r.steps, src: r.src, fb: r.fb, pages: r.pages };
     chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a);
     busy = false; $('send').disabled = false;
   }

@@ -22,7 +22,8 @@
   function add(files) {
     for (const file of files) {
       if (items.length >= 4) { alert('حداکثر ۴ پیوست در هر پیام'); break; }
-      if (file.size > 20e6) { alert(file.name + ': بزرگ‌تر از ۲۰ مگابایت است'); continue; }
+      const cap = /\.pdf$/i.test(file.name) ? 80 : 20;
+      if (file.size > cap * 1e6) { alert(file.name + ': بزرگ‌تر از ' + cap + ' مگابایت است'); continue; }
       items.push({ file, kind: kindOf(file), url: URL.createObjectURL(file) });
     }
     draw();
