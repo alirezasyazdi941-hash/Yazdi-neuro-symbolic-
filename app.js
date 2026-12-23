@@ -53,11 +53,11 @@
     await call({ cmd: 'load', meta, buf });
     lm.ready = true; lm.msg = ''; mode();
   }
-  async function ownModel(q, src) {
+  async function ownModel(q, src, mem) {
     const el = bubble({ text: '…' }), box = el.querySelector('.txt');
     const prompt = (src ? 'منبع: ' + src + '\n' : '') + 'پرسش: ' + q + '\nپاسخ:';
     try {
-      const r = await call({ cmd: 'gen', prompt, max: 140, temp: .6 }, t => { box.textContent = t || '…'; $('log').scrollTop = 1e9; });
+      const r = await call({ cmd: 'gen', prompt, max: 140, temp: mem ? 0 : .6, mem: mem || '', lam: mem ? +ls.get('lam', .8) : 0 }, t => { box.textContent = t || '…'; $('log').scrollTop = 1e9; });
       return { text: r.text || 'مدل جوابی تولید نکرد.', src: 'مدل خودم', steps: [src ? 'بازیابی منبع از اطلس' : 'بدون منبع', 'قالب آموزش: پرسش / پاسخ', 'تولید روی همین دستگاه با model.bin'] };
     } finally { el.remove(); }
   }
@@ -92,7 +92,7 @@
       try { r = await ownModel(q, at ? at.d.slice(0, 320) : ''); } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
     } else {
       r = bot.answer(q);
-      if (!command && !['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(r.src)) { const h = await HYB.search(q, bot.memory.taught, window.CHUNKS).catch(() => null); if (h) r = h; }
+      if (!command && !['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(r.src)) { const h = await HYB.search(q, bot.memory.taught, window.CHUNKS).catch(() => null); if (h && h.src === 'درسنامه' && lm.ready) { try { const w = await ownModel(q, h.text.slice(0, 320), h.text); if (w.text && !/^مدل جوابی/.test(w.text)) h.text = w.text, h.src = 'مدل خودم + حافظه', h.steps = [...h.steps, 'رمزگشایی تقویت‌شده با حافظه (λ=' + ls.get('lam', .8) + ')']; } catch {} } if (h) r = h; }
       if (r.unknown && lm.ready) { try { r = await ownModel(q, ''); r.text += '\n\n⚠️ خارج از دانش مطمئن من بود؛ این حدس مدل است و ممکن است غلط باشد.'; } catch (e) { r.text = 'مدل خطا داد: ' + e.message; } }
     }
     if (r.unknown && !lm.ready && cfg.url && cfg.model) {
@@ -113,6 +113,7 @@
   chips
     .forEach(([l, q]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => send(q); $('chips').appendChild(b); });
   $('emb').onclick = async () => { const b = $('emb'); b.disabled = true; try { await HYB.loadEmbeddings(p => p.progress && (b.textContent = Math.round(p.progress) + '٪')); b.textContent = 'امبدینگ فعال ✅'; } catch { b.disabled = false; b.textContent = 'ناموفق، دوباره'; } };
+  $('lam').value = ls.get('lam', .8); $('lam').onchange = () => ls.set('lam', +$('lam').value);
   $('exp').onclick = () => { const t = HYB.trainData(bot.memory.taught); if (!t) return alert('هنوز چیزی یاد نداده‌اید.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/jsonl' })); a.download = 'my-taught-train.jsonl'; a.click(); };
   $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ls.set('chat', chat); SKILLS.resetStory(); render(); };
   const count = () => $('count').textContent = bot.memory.taught.length + ' مورد';
@@ -125,7 +126,7 @@
   };
   $('exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(bot.memory, null, 2)], { type: 'application/json' })); a.download = 'alireza-yazdi-lm-memory.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $('imp').onchange = async e => { try { bot.importMemory(JSON.parse(await e.target.files[0].text())); count(); } catch { alert('این فایل پشتیبان معتبر نیست'); } e.target.value = ''; };
-  $('wipe').onclick = () => { if (confirm('همه چیزهایی که یادش داده‌ای پاک شود؟')) { bot.clear(); count(); } };
+  $('wipe').onclick = () => { if (confirm('همه چیزهایی که یادش داده‌ای پاک شود؟')) { bot.clear(); try { localStorage.removeItem('aylm.hyb'); } catch {} count(); } };
   $('mfile').onchange = async e => {
     const fs = [...e.target.files], j = fs.find(f => /\.json$/i.test(f.name)), b = fs.find(f => /\.bin$/i.test(f.name));
     e.target.value = '';

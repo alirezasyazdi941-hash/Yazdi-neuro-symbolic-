@@ -73,17 +73,41 @@ function step(tok, pos, wantLogits) {
   }
   return wantLogits ? mv(te, rms(x, T.lnf.f, h), new Float32Array(te.rows)) : null;
 }
-function pick(lg, temp, seen) {
+/* رمزگشایی تقویت‌شده با حافظه: توزیع «کپی» از متن بازیابی‌شده با توزیع مدل آمیخته می‌شود
+   p = (1-λ)·p_مدل + λ·p_حافظه ؛ λ با طول بزرگ‌ترین تطابق پسوند افزایش می‌یابد (ایدهٔ kNN-LM / نشانگر-کپی، با پایگاه محلی) */
+const LAM = [0, .35, .6, .8];
+function memDist(memIds, out, eos) {
+  if (!memIds || !memIds.length) return null;
+  for (let k = Math.min(3, out.length); k >= 1; k--) {
+    const ctx = out.slice(-k), dist = new Map(); let n = 0;
+    for (let j = k; j <= memIds.length; j++) {
+      let ok = true; for (let i = 0; i < k; i++) if (memIds[j - k + i] !== ctx[i]) { ok = false; break; }
+      if (ok) { const t = j < memIds.length ? memIds[j] : eos; dist.set(t, (dist.get(t) || 0) + 1); n++; }
+    }
+    if (n) return { dist, n, k };
+  }
+  return out.length ? null : { dist: new Map([[memIds[0], 1]]), n: 1, k: 0, start: true };
+}
+function pick(lg, temp, seen, md, lam) {
   for (const id of seen) lg[id] = lg[id] > 0 ? lg[id] / 1.15 : lg[id] * 1.15;
   lg[M.meta.bos] = -1e30;
-  const top = Array.from(lg.keys()).sort((a, b) => lg[b] - lg[a]).slice(0, 40);
+  const tt = temp > 0 ? temp : 1, p = new Float64Array(lg.length); let mx = -Infinity, z = 0;
+  for (let i = 0; i < lg.length; i++) if (lg[i] > mx) mx = lg[i];
+  for (let i = 0; i < lg.length; i++) { p[i] = Math.exp((lg[i] - mx) / tt); z += p[i]; }
+  for (let i = 0; i < p.length; i++) p[i] /= z;
+  if (md && lam > 0) {
+    const l = Math.min(.95, lam * (md.start ? .5 : LAM[md.k]) / .8);
+    for (let i = 0; i < p.length; i++) p[i] *= 1 - l;
+    for (const [t, c] of md.dist) p[t] += l * c / md.n;
+  }
+  const top = Array.from(p.keys()).sort((a, b) => p[b] - p[a]).slice(0, 40);
   if (temp <= 0) return top[0];
-  const w = top.map(i => Math.exp((lg[i] - lg[top[0]]) / temp));
-  let u = Math.random() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < top.length; i++) if ((u -= w[i]) <= 0) return top[i];
+  let u = Math.random() * top.reduce((a, i) => a + p[i], 0);
+  for (const i of top) if ((u -= p[i]) <= 0) return i;
   return top[0];
 }
-function generate(prompt, maxNew, temp, emit) {
+function generate(prompt, maxNew, temp, emit, mem, lam) {
+  const memIds = mem && lam > 0 ? encode(mem) : null;
   let ids = encode(prompt);
   const room = M.C - 1 - Math.min(maxNew, 160);
   if (ids.length > room) ids = ids.slice(-room);
@@ -92,7 +116,7 @@ function generate(prompt, maxNew, temp, emit) {
   for (; pos < ids.length; pos++) lg = step(ids[pos], pos, pos === ids.length - 1);
   const out = [], dec = new TextDecoder();
   while (out.length < maxNew && pos < M.C) {
-    const t = pick(lg, temp, out.slice(-48));
+    const t = pick(lg, temp, out.slice(-48), memDist(memIds, out, M.meta.eos), lam);
     if (t === M.meta.eos) break;
     out.push(t);
     let text = dec.decode(new Uint8Array(out.flatMap(i => M.bytes[i] || [])));
@@ -107,7 +131,7 @@ onmessage = e => {
   const d = e.data;
   try {
     if (d.cmd === 'load') { load(d.meta, d.buf); postMessage({ id: d.id, ok: true }); }
-    else if (d.cmd === 'gen') postMessage({ id: d.id, ok: true, text: generate(d.prompt, d.max, d.temp, t => postMessage({ id: d.id, partial: t })) });
+    else if (d.cmd === 'gen') postMessage({ id: d.id, ok: true, text: generate(d.prompt, d.max, d.temp, t => postMessage({ id: d.id, partial: t }), d.mem, d.lam) });
     else if (d.cmd === 'encode') postMessage({ id: d.id, ok: true, ids: encode(d.text) });
     else if (d.cmd === 'logits') { let lg; d.ids.forEach((t, i) => lg = step(t, i, i === d.ids.length - 1)); postMessage({ id: d.id, ok: true, logits: Array.from(lg) }); }
   } catch (x) { postMessage({ id: d.id, error: String(x && x.message || x) }); }

@@ -13,3 +13,8 @@ Persian chat assistant by Alireza Pourhossein Yazdi. Flat, static, runs fully in
   this measures robustness to phrasing, not general knowledge.
 
 Run: GitHub Pages, all files in the repo root. Test: `node test.js`
+
+## Hybrid layer (Dec 2026)
+- `hybrid.js`: Persian normalizer (آ/ا, می‌شود variants), BM25 + trigram retrieval with fuzzy membership, learnable weight vector (👍/👎), taught synonyms/antonyms, conversation-topic follow-ups, export of taught memory as training data.
+- `llm-worker.js`: memory-augmented decoding (mixture of model and retrieved-passage copy distribution).
+- Research notes, decisions and results: `RESEARCH.md`. Reproduce: `node eval-retrieval.js`, `node eval-decoding.js 40`, `node test-hybrid.js`.
