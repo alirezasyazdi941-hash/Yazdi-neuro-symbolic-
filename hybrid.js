@@ -84,6 +84,18 @@
   }
   // یادگیری بردار وزن از بازخورد
   function feedback(f, good) { f.forEach((v, i) => { W[i] = Math.min(3, Math.max(.2, W[i] + (good ? .2 : -.2) * (v - .5))); }); save(); }
-  const api = { follow, norm, search, concept, feedback, loadEmbeddings };
+  // تثبیت: حافظه گفتگو ← داده آموزشی با همان قالب اطلس (برای دور بعدی آموزش وزن‌ها در Colab)
+  const T = ['{x} چیست؟', 'دربارهٔ {x} توضیح بده.', '{x} را ساده توضیح بده.'];
+  function trainData(taught) {
+    const rows = [], ant = mem.ant || {}, syns = Object.entries(syn);
+    for (const t of taught || []) {
+      const names = [t.q.replace(/[؟?]/g, '').trim()];
+      for (const [a, b] of syns) if (norm(names[0]) === b) names.push(a);
+      for (const n of names) for (const f of T) rows.push({ q: f.replace('{x}', n), a: t.a });
+    }
+    for (const [k, v] of Object.entries(ant)) for (const f of ['متضاد {x} چیست؟', 'مخالف {x} چیست؟']) rows.push({ q: f.replace('{x}', k), a: v.join('، ') });
+    return rows.map(r => JSON.stringify(r)).join('\n');
+  }
+  const api = { trainData, follow, norm, search, concept, feedback, loadEmbeddings };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HYB = api;
 })(typeof window !== 'undefined' ? window : globalThis);

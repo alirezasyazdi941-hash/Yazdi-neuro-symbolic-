@@ -113,6 +113,7 @@
   chips
     .forEach(([l, q]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => send(q); $('chips').appendChild(b); });
   $('emb').onclick = async () => { const b = $('emb'); b.disabled = true; try { await HYB.loadEmbeddings(p => p.progress && (b.textContent = Math.round(p.progress) + '٪')); b.textContent = 'امبدینگ فعال ✅'; } catch { b.disabled = false; b.textContent = 'ناموفق، دوباره'; } };
+  $('exp').onclick = () => { const t = HYB.trainData(bot.memory.taught); if (!t) return alert('هنوز چیزی یاد نداده‌اید.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/jsonl' })); a.download = 'my-taught-train.jsonl'; a.click(); };
   $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ls.set('chat', chat); SKILLS.resetStory(); render(); };
   const count = () => $('count').textContent = bot.memory.taught.length + ' مورد';
   $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); count(); $('dlg').showModal(); };
