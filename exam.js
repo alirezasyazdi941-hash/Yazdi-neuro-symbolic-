@@ -22,6 +22,7 @@
 
   // ۱) محاسبه‌ی دقیق
   function byMath(q) {
+    const X = root.EXSOLVE || (typeof require === 'function' ? require('./exam-solvers.js') : null), x = X && X.pick(q); if (x) return x;
     const eq = /(?:هم ?ارز|معادل)\s+([pqrs!¬~()∧∨→↔&|<>\- ]+)/.exec(q.stem.replace(/\u200c/g, ' '));
     const column = f => { const r = M.solve('جدول درستی ' + f); return r ? r.text.split('\n').filter(l => l.includes('|')).join(';') : null; };
     if (eq) {
