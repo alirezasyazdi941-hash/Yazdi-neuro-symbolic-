@@ -195,7 +195,9 @@
     const concept = HYB.smalltalk(q) || learner.chat(q) || FaLogic.chat(q) || MATHX.solve(q) || REASON.solve(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught) || learner.infer(q);
     let ns = concept || command ? null : NEUROSYM.solve(q);
     if (!concept && !command && (!ns || /نتیجه نمی/.test(ns.text))) ns = FaLogic.solve(q) || ns; // تجزیه‌گر وقتی موتور ساده نتیجه نمی‌گیرد
-    const proved = concept || ns;
+    let exam = null;
+    if (EXAM.looksLike(q)) { await BOOK.ready; exam = await EXAM.run(q, [...SOURCES.all(), ...BOOK.passages()], cfg.url && cfg.model ? remote : null); }
+    const proved = exam || concept || ns;
     const own = bot.memory.taught.some(t => !t.note && HYB.norm(t.q.replace(/[؟?]/g, '')) === HYB.norm(q.replace(/[؟?]/g, '')));
     await BOOK.ready;
     const math = proved && ['ریاضی', 'منطق'].includes(proved.src);

@@ -50,6 +50,7 @@
     return { text, src: 'منبع', steps: ['تشخیص کلمات، هم‌معنی‌ها و شباهت نوشتاری', `پوشش کلمات پرسش: ${Math.round(hits[0].cover * 100)}٪`, ...(logic ? logic.steps : [])] };
   }
   function within(q, doc) { const keep = docs; set([doc]); try { return answer(q); } finally { set(keep); } }
-  const api = { within, make, set, answer, chunk, parseJSON, isMedical: q => MED.test(q) };
+  const all = () => docs.flatMap(d => d.chunks.map(text => ({ name: d.name, text })));
+  const api = { all, within, make, set, answer, chunk, parseJSON, isMedical: q => MED.test(q) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SOURCES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

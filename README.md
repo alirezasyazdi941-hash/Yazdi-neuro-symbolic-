@@ -30,3 +30,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Book reading (scanned PDF)
 `book.js`: attach a PDF in chat. Scanned pages are read on the device with Tesseract (fas+eng) and kept in IndexedDB; answers quote the page and show its image. Reading is resumable. OCR garbles formulas, so check the page image. Do not commit copyrighted books to the repo. Test: `node test-book.js`
+
+## Exam questions
+`exam.js`: paste 4-option questions (optional line `پاسخ: n`) for answers with evidence, abstention and a konkur score. Test: `node test-exam.js`

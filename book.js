@@ -125,5 +125,5 @@
     book = await db('file', 'readonly', s => s.get('book')) || null;
     if (book) pages = await db('page', 'readonly', s => s.getAll());
   })().catch(() => {});
-  root.BOOK = { add, answer, command, image, remove, status, ready, has: () => !!book };
+  root.BOOK = { passages: () => pages.map(p => ({ name: book.name + ' صفحه ' + p.n, text: p.text })), add, answer, command, image, remove, status, ready, has: () => !!book };
 })(typeof window !== 'undefined' ? window : globalThis);
