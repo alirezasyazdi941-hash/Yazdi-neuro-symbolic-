@@ -162,6 +162,7 @@
       }
       const all = texts.map(t => t.text).join('\n\n');
       if (all) ctx = SOURCES.make(texts.map(t => t.name).join('، '), 'عمومی', all);
+      for (const t of texts.filter(t => !t.image && t.text.length > 200)) try { if (await window.keepSource(t.name, t.text)) notes.push('«' + t.name + '» در منابع ذخیره شد و بعد از بستن صفحه هم می‌ماند (حذف: ⚙︎ ← منابع).'); } catch {}
       if (images.length) {
         say('تصویر را برای ' + cfg.model + ' می‌فرستم…');
         const prompt = (q || 'این تصویر را دقیق توضیح بده.') + (all ? '\n\nمتن فایل پیوست:\n' + all.slice(0, 8000) : '');
@@ -192,7 +193,7 @@
     if (followed) u.q = q = asked;
     let r = null;
     const command = /^\s*(یاد[\s\u200c]*بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
-    const concept = HYB.smalltalk(q) || learner.chat(q) || FaLogic.chat(q) || MATHX.solve(q) || REASON.solve(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught) || learner.infer(q);
+    const concept = HYB.smalltalk(q) || learner.chat(q) || ASSISTANT.solve(q) || REASON.solve(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught) || learner.infer(q);
     let ns = concept || command ? null : NEUROSYM.solve(q);
     if (!concept && !command && (!ns || /نتیجه نمی/.test(ns.text))) ns = FaLogic.solve(q) || ns; // تجزیه‌گر وقتی موتور ساده نتیجه نمی‌گیرد
     let exam = null;
@@ -232,10 +233,24 @@
   $('form').onsubmit = e => { e.preventDefault(); if (busy) return; const v = $('inp').value; $('inp').value = ''; grow(); ATTACH.has() ? sendFiles(v.trim()) : send(v); };
   $('inp').oninput = grow;
   $('inp').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); $('form').requestSubmit(); } };
-  const chips = [['🧮 حساب', '(12+8)*3'], ['🧠 منطق', 'علی از رضا بزرگتر است. رضا از حسن بزرگتر است. آیا علی از حسن بزرگتر است؟'], ['📅 تاریخ', 'امروز چندمه'], ['🌫 فازی', 'منطق فازی چیست'], ['📚 مطالعه', 'چطور درس بخوانم'], ['✨ قابلیت‌ها', 'قابلیت ها']];
-  chips.unshift(['🗺 اطلس', 'ترنسفورمر چیست'], ['📖 داستان', 'یک داستان علمی تخیلی بگو'], ['▶️ ادامه', 'ادامه'], ['🛠 ابزارساز', 'ابزار سازی'], ['💻 برنامه‌نویسی', 'استراتژی برنامه نویسی']);
-  chips
-    .forEach(([l, q]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.onclick = () => send(q); $('chips').appendChild(b); });
+  /* دکمه‌های ریاضی و منطق: نمونه را در کادر می‌گذارند تا عددها را عوض کنی */
+  const tools = {
+    '➗ ریاضی': [['ترکیب', 'ترکیب 10 از 3'], ['جایگشت', 'جایگشت 5 از 2'], ['ب‌م‌م', 'ب م م 48 18'], ['پیمانه', '17 به پیمانه 5'], ['تجزیه', 'تجزیه 360'], ['جدول درستی', 'جدول درستی p -> q'], ['مجموعه', 'اشتراک {1,2,3} و {2,3,4}'], ['دترمینان', 'دترمینان [[1,2],[3,4]]'], ['وارون', 'وارون [[2,1],[1,1]]'], ['دستگاه', 'حل دستگاه 2x+y=5; x-y=1'], ['حساب', '(12+8)*3']],
+    '🧠 منطق': [['اثبات', 'هر انسان فانی است. سقراط انسان است. آیا سقراط فانی است؟'], ['شرط', 'اگر باران ببارد، زمین خیس است. زمین خیس نیست. آیا باران می‌بارد؟'], ['چه کسی', 'هر انسان فانی است. سقراط انسان است. چه کسی فانی است؟'], ['نتیجه‌گیری', 'علی مهندس است. هر مهندسی دقیق است. چه نتیجه‌ای می‌گیریم؟'], ['ترجمه به منطق', 'به منطق: هر گربه‌ای که سیاه است شیطان است']]
+  };
+  const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; return b; };
+  function showChips(open) {
+    const box = $('chips'); box.textContent = '';
+    if (open) {
+      box.appendChild(chip('✕ بستن', () => showChips()));
+      tools[open].forEach(([l, sample]) => box.appendChild(chip(l, () => { $('inp').value = sample; grow(); $('inp').focus(); })));
+      return;
+    }
+    Object.keys(tools).forEach(k => box.appendChild(chip(k, () => showChips(k))));
+    [['🗺 اطلس', 'ترنسفورمر چیست'], ['📖 داستان', 'یک داستان علمی تخیلی بگو'], ['▶️ ادامه', 'ادامه'], ['🛠 ابزارساز', 'ابزار سازی'], ['💻 برنامه‌نویسی', 'استراتژی برنامه نویسی'], ['📅 تاریخ', 'امروز چندمه'], ['🌫 فازی', 'منطق فازی چیست'], ['📚 مطالعه', 'چطور درس بخوانم'], ['✨ قابلیت‌ها', 'قابلیت ها']]
+      .forEach(([l, q]) => box.appendChild(chip(l, () => send(q))));
+  }
+  showChips();
   $('emb').onclick = async () => { const b = $('emb'); b.disabled = true; try { await HYB.loadEmbeddings(p => p.progress && (b.textContent = Math.round(p.progress) + '٪')); b.textContent = 'امبدینگ فعال ✅'; } catch { b.disabled = false; b.textContent = 'ناموفق، دوباره'; } };
   $('lam').value = ls.get('lam', .8); $('lam').onchange = () => ls.set('lam', +$('lam').value);
   $('exptrain').onclick = () => { const t = HYB.trainData(bot.memory.taught); if (!t) return alert('هنوز چیزی یاد نداده‌اید.'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'application/jsonl' })); a.download = 'my-taught-train.jsonl'; a.click(); };

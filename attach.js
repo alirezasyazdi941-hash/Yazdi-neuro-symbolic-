@@ -64,7 +64,8 @@
   }
   async function readFile(file) {
     if (/\.pdf$/i.test(file.name)) return (await SOURCES.pdfText(file)).trim();
-    const t = await file.text();
+    let t = await file.text();
+    if (/\.html?$/i.test(file.name)) t = SOURCES.htmlText(t);
     if (/\u0000/.test(t.slice(0, 2000))) throw Error('این نوع فایل متنی نیست و خوانده نمی‌شود');
     return t.trim();
   }

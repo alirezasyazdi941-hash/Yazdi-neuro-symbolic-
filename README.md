@@ -36,3 +36,9 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Manager model and lab
 `router.js`: tiny on-device classifier that maps free phrasing to math tools. `lab.js`: `ویکی: موضوع` adds Persian Wikipedia intros (CC BY-SA) to sources; `ساخت داده 2` downloads a math JSONL. Test: `node test-router.js`
+
+## Semantic retrieval (v5)
+`semantic.js`: noise cleaning, short overlapping passages, BM25+ with typo and synonym expansion, definition/example intent, proximity, de-duplication, sentence extraction. Used by `sources.js` and `book.js`. Test: `node test-semantic.js`
+
+## Assistant (v6)
+`assistant.js` routes exact math, logic commands, and arguments. Arguments are solved by `logic-*.js`, `reason.js` and `fa-logic.js`; disagreeing verdicts are reported, not guessed. Tests: `node test-logic.js`, `node test-assistant.js`

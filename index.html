@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Alireza Yazdi LM</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
@@ -33,13 +33,14 @@
   </form>
 </footer>
 <dialog id="dlg">
-  <h3>تنظیمات</h3>
+  <h3>تنظیمات <small>· نسخهٔ ۶</small></h3>
   <h4>آموخته‌ها — <span id="count"></span></h4>
   <textarea id="ltext" rows="3" placeholder="متن را بنویس یا بچسبان…"></textarea>
   <div class="row"><button id="ladd" class="pri" type="button">افزودن</button><button id="lcancel" type="button" hidden>انصراف</button></div>
   <p id="lmsg"></p>
   <input id="lfind" placeholder="جستجو در آموخته‌ها">
   <div id="llist"></div>
+  <p>λ: سهم متن بازیابی‌شده در جمله‌سازی مدل. وقتی «همیشه مدل خودم» روشن است، تقریباً اثری ندارد.</p>
   <div class="row"><label>λ حافظه <select id="lam"><option>0</option><option>0.4</option><option selected>0.8</option><option>1.2</option></select></label></div>
   <div class="row"><button id="exp">پشتیبان</button><label class="btn">بازگردانی<input id="imp" type="file" accept=".json" hidden></label><button id="wipe">پاک کردن</button></div>
   <div class="row"><button id="emb">فعال‌سازی امبدینگ (دانلود)</button></div>
@@ -49,6 +50,7 @@
   <div class="row"><button id="bdel" type="button">حذف کتاب از این گوشی</button></div>
   <h4>منابع</h4>
   <p>متن، تصویر، PDF (متنی یا اسکن)، JSON یا JSONL. فقط روی همین گوشی می‌ماند. جواب از روی منبع نقل می‌شود؛ منبع معتبر انتخاب کن.</p>
+  <p>«دسته» فقط برچسب منبع است. فقط «پزشکی» رفتار را عوض می‌کند: متن کوتاه نمی‌شود و هشدار می‌آید.</p>
   <label>دسته<select id="scat"><option>عمومی</option><option>ریاضی</option><option>پزشکی</option></select></label>
   <input id="sname" placeholder="نام منبع">
   <textarea id="stext" rows="3" placeholder="متن منبع را بچسبان…"></textarea>
@@ -67,31 +69,38 @@
   <label class="chk"><input id="vision" type="checkbox"> تصویرها هم به این مدل فرستاده شوند (مدل باید بینایی داشته باشد)</label>
   <div class="row"><button id="ok" class="pri">ذخیره</button><button id="close">بستن</button></div>
 </dialog>
-<script src="knowledge.js"></script>
-<script src="neurosym.js"></script>
-<script src="engine.js"></script>
-<script src="atlas-data.js"></script>
-<script src="skills.js"></script>
-<script src="norm.js"></script>
-<script src="bm25.js"></script>
-<script src="chunks.js"></script>
-<script src="scales.js"></script>
-<script src="hybrid.js"></script>
-<script src="reason.js"></script>
-<script src="fa-lex.js"></script>
-<script src="fa-parse.js"></script>
-<script src="fa-logic.js"></script>
-<script src="learn.js"></script>
-<script src="editor.js"></script>
-<script src="mathx.js"></script>
-<script src="sources.js"></script>
-<script src="sources-ui.js"></script>
-<script src="attach.js"></script>
-<script src="book.js"></script>
-<script src="exam-solvers.js"></script>
-<script src="exam.js"></script>
-<script src="router.js"></script>
-<script src="lab.js"></script>
-<script src="app.js"></script>
+<script src="knowledge.js?v=6"></script>
+<script src="neurosym.js?v=6"></script>
+<script src="engine.js?v=6"></script>
+<script src="atlas-data.js?v=6"></script>
+<script src="skills.js?v=6"></script>
+<script src="norm.js?v=6"></script>
+<script src="bm25.js?v=6"></script>
+<script src="chunks.js?v=6"></script>
+<script src="scales.js?v=6"></script>
+<script src="hybrid.js?v=6"></script>
+<script src="reason.js?v=6"></script>
+<script src="fa-lex.js?v=6"></script>
+<script src="fa-parse.js?v=6"></script>
+<script src="fa-logic.js?v=6"></script>
+<script src="logic-lex.js?v=6"></script>
+<script src="logic-form.js?v=6"></script>
+<script src="logic-parse.js?v=6"></script>
+<script src="logic-solve.js?v=6"></script>
+<script src="logic-engine.js?v=6"></script>
+<script src="learn.js?v=6"></script>
+<script src="editor.js?v=6"></script>
+<script src="mathx.js?v=6"></script>
+<script src="assistant.js?v=6"></script>
+<script src="semantic.js?v=6"></script>
+<script src="sources.js?v=6"></script>
+<script src="sources-ui.js?v=6"></script>
+<script src="attach.js?v=6"></script>
+<script src="book.js?v=6"></script>
+<script src="exam-solvers.js?v=6"></script>
+<script src="exam.js?v=6"></script>
+<script src="router.js?v=6"></script>
+<script src="lab.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

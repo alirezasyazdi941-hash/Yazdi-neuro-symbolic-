@@ -44,7 +44,17 @@
     const out = lines.slice(best).join('\n');
     return out.length > size ? out.slice(0, size) + '…' : out;
   }
-  if (typeof module !== 'undefined' && module.exports) return void (module.exports = { search, snippet, tok, definition });
+  /* پاسخ معنایی: تکه‌های کوتاه از همهٔ صفحه‌ها ← بهترین جمله‌ها ← شمارهٔ صفحه */
+  const Q = root.SEMANTIC || require('./semantic.js');
+  let cache = null;
+  function find(list, q) {
+    if (!cache || cache.list !== list || cache.n !== list.length) cache = { list, n: list.length, ix: Q.build(list.map(p => ({ page: p.n, text: p.text }))) };
+    let hits = Q.search(cache.ix, q, 6);
+    if (/تعریف|یعنی چه/.test(clean(q))) hits = hits.filter(h => h.sents.join(' ').match(/تعریف|می ?نامیم|می ?گوییم|گویند|گوییم|عبارت است|نامیده/));
+    const seen = new Set();
+    return hits.filter(h => h.score >= hits[0].score * .5 && !seen.has(h.page) && seen.add(h.page)).slice(0, 3);
+  }
+  if (typeof module !== 'undefined' && module.exports) return void (module.exports = { search, snippet, tok, definition, find });
 
   /* ---- مرورگر ---- */
   const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
@@ -120,11 +130,12 @@
     book = null; pages = []; doc = null;
   }
   function answer(q) {
-    const hits = search(pages, q);
-    if (!hits.length) return null;
+    const found = find(pages, q);
+    if (!found.length) return null;
+    const hits = found.map(h => ({ n: h.page, text: pages.find(p => p.n === h.page).text }));
     return { src: 'کتاب', pages: hits.map(h => h.n), hits,
-      text: `از صفحه‌ی ${fa(hits[0].n)} فایل (متن از روی اسکن خوانده شده؛ فرمول‌ها را از تصویر صفحه ببین):\n\n${snippet(hits[0].text, q)}`,
-      steps: [status(), `پوشش کلمات پرسش: ${fa(Math.round(hits[0].cover * 100))}٪`] };
+      text: `از صفحه‌ی ${fa(hits[0].n)} فایل (متن از روی اسکن خوانده شده؛ فرمول‌ها را از تصویر صفحه ببین):\n\n${Q.extract(found[0])}`,
+      steps: [status(), `نیت پرسش: ${found[0].intent}`, `پوشش معنایی: ${fa(Math.round(found[0].cover * 100))}٪`] };
   }
   function command(q, say) {
     const s = en(q).replace(/\u200c/g, ' ').trim(), m = /^صفحه ?(\d+)$/.exec(s);

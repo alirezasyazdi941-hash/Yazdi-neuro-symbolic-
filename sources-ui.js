@@ -26,6 +26,11 @@
     catch { say('افزوده شد، ولی مرورگر اجازه‌ی ذخیره نداد.'); }
   }
   window.addSource = add;
+  window.keepSource = async (name, text) => {   // پیوست گفتگو ← منبع ماندگار
+    if (docs.some(d => d.name === name)) return false;
+    const d = SOURCES.make(name, 'عمومی', text); if (!d.chunks.length) return false;
+    docs.push(d); draw(); await db(s => s.put(d)); return true;
+  };
   async function pdfText(file) {
     const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
     const pdfjs = await import(base + 'pdf.min.mjs').catch(() => { throw Error('کتابخانه‌ی PDF دانلود نشد؛ اینترنت یا VPN را بررسی کن'); });
@@ -51,7 +56,8 @@
           const t = await pdfText(f);
           if (t.trim().length > 200) await add(f.name, t);
           else { await BOOK.ready; await BOOK.add(f, say); } // اسکن: صفحه‌به‌صفحه در بخش «کتاب»
-        } else await add(f.name, await f.text(), /\.jsonl?$/i.test(f.name));
+        } else if (/\.html?$/i.test(f.name)) await add(f.name, SOURCES.htmlText(await f.text()));
+        else await add(f.name, await f.text(), /\.jsonl?$/i.test(f.name));
       } catch (x) { say(f.name + ': ' + x.message); }
     }
     e.target.value = '';
