@@ -31,8 +31,8 @@
     if (!m.me) {   // متن بلند جمع می‌شود؛ کد و متن در کنواس باز می‌شوند
       const acts = document.createElement('div'); acts.className = 'acts';
       const add = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); acts.appendChild(b); };
-      if (m.art) add('🗔 باز کردن در کنواس', () => CANVAS.open(m.art));
-      blocks.forEach(x => add('🗔 کد', () => CANVAS.open({ title: 'کد', lang: x[1] === 'python' ? 'py' : x[1] || 'js', code: x[2] })));
+      if (m.art) add('📄 باز کردن در کنواس', () => CANVAS.open(m.art));
+      blocks.forEach(x => add('📄 کد', () => CANVAS.open({ title: 'کد', lang: x[1] === 'python' ? 'py' : x[1] || 'js', code: x[2] })));
       if (shown.length > 700) {
         const t = d.querySelector('.txt'); t.classList.add('fold');
         add('بیشتر ▾', b => { b.textContent = t.classList.toggle('fold') ? 'بیشتر ▾' : 'کمتر ▴'; });
@@ -220,7 +220,7 @@
     // دستورها و پیام‌های «گفتگویی» نباید در کتاب و منبع جست‌وجو شوند
     const done = m => { const a = { text: m.text, steps: m.steps, src: m.src, art: m.art }; chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a); busy = false; $('send').disabled = false; };
     const lang = CODER.solve(u.text) || FaGrammar.solve(u.text) || FaTokenizer.solve(u.text);
-    if (lang) { done(lang); if (lang.art) CANVAS.open(lang.art); return; }
+    if (lang) { done(lang); if (lang.art) CANVAS.open(lang.art, true); return; }
     if (/^\s*چرا\s*[؟?]?\s*$/.test(u.text)) {
       const last = chat.slice(0, -1).reverse().find(x => !x.me);
       const proof = last && ['ریاضی', 'منطق'].includes(last.src) && ASSISTANT.solve(u.text);
@@ -291,7 +291,7 @@
   const tools = {
     '➗ ریاضی': [['ترکیب', 'ترکیب 10 از 3'], ['جایگشت', 'جایگشت 5 از 2'], ['ب‌م‌م', 'ب م م 48 18'], ['پیمانه', '17 به پیمانه 5'], ['تجزیه', 'تجزیه 360'], ['جدول درستی', 'جدول درستی p -> q'], ['مجموعه', 'اشتراک {1,2,3} و {2,3,4}'], ['دترمینان', 'دترمینان [[1,2],[3,4]]'], ['وارون', 'وارون [[2,1],[1,1]]'], ['دستگاه', 'حل دستگاه 2x+y=5; x-y=1'], ['حساب', '(12+8)*3']],
     '✍️ دستور زبان': [['نقش کلمه‌ها', 'دستور: علی کتاب را در کتابخانه خواند'], ['ویرایش متن', 'ویرایش: من كتاب ها را می خوانند ,خیلی خوب است'], ['توکن', 'توکن: علی کتاب‌هایش را نخرید'], ['پاکسازی PDF', 'پاکسازی: ']],
-    '💻 کدنویسی': [['فروشگاه', 'یک سایت فروش اسباب بازی در پنج قسمت سه بعدی با دی بی بساز'], ['ماشین حساب', 'ماشین حساب بساز'], ['لیست کار', 'اپلیکیشن لیست کار بساز'], ['الگوریتم', 'کد: الگوریتم ژنتیک'], ['بررسی کد', 'بررسی کد: ']],
+    '💻 کدنویسی': [['سایت', 'یک سایت فرش فروشی لنیز بساز'], ['WebGL', 'کد: وب جی ال مکعب'], ['Angular', 'کد: انگولار لیست کار'], ['Vite', 'کد: ویت لیست کار'], ['پایتون', 'کد: پایتون لیست کار'], ['CSS', 'کد: سی اس اس گرید'], ['JS', 'کد: جاوااسکریپت رویداد'], ['Wasm', 'کد: وب اسمبلی'], ['الگوریتم', 'کد: الگوریتم ژنتیک'], ['رفع خطا', 'رفع خطا: ']],
     '🧠 منطق': [['اثبات', 'هر انسان فانی است. سقراط انسان است. آیا سقراط فانی است؟'], ['شرط', 'اگر باران ببارد، زمین خیس است. زمین خیس نیست. آیا باران می‌بارد؟'], ['چه کسی', 'هر انسان فانی است. سقراط انسان است. چه کسی فانی است؟'], ['نتیجه‌گیری', 'علی مهندس است. هر مهندسی دقیق است. چه نتیجه‌ای می‌گیریم؟'], ['ترجمه به منطق', 'به منطق: هر گربه‌ای که سیاه است شیطان است'], ['توکن‌ها', 'توکن: علی کتاب‌هایش را نخرید']]
   };
   const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; return b; };

@@ -54,3 +54,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Coding assistant and canvas (v10)
 `coder.js` + `coder-site.js` (site generator) + `coder-lib.js` (algorithms), `canvas.js` (sandboxed preview, edit, copy, download). Fixes `وب:` load-order crash. Test: `node test-coder.js`
+
+## v11
+`coder-projects.js` (WebGL, Vite, Angular, Python, CSS, JS, WebAssembly), `coder-fix.js` (safe syntax fixes), canvas with per-file typing, error capture, zip. Test: `node test-coder.js`
