@@ -26,6 +26,11 @@
       d.prepend(box);
     }
     if (m.fb) for (const [t, good] of [['👍', true], ['👎', false]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { HYB.feedback(m.fb, good); d.querySelectorAll('button').forEach(x => x.disabled = true); }; d.appendChild(b); }
+    for (const l of m.links || []) {
+      if (!/^https?:\/\//.test(l.url)) continue;
+      const a = document.createElement('a'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '🔗 ' + l.title; a.style.cssText = 'display:block;margin-top:8px;color:inherit';
+      d.appendChild(a);
+    }
     for (const n of m.pages || []) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = '📄 صفحه ' + n.toLocaleString('fa');
       b.onclick = async () => {
@@ -96,6 +101,13 @@
       return { text, src: cfg.model, steps: ['موتور داخلی جواب نداشت', 'ارسال به مدل بزرگ'] };
     } finally { clearTimeout(t); }
   }
+  /* واسطهٔ خواندن صفحه فقط با اجازهٔ کاربر (یک بار پرسیده می‌شود) */
+  WEB.setup({ allow: () => {
+    if (ls.get('reader', false)) return true;
+    const yes = confirm('این سایت اجازهٔ خواندن مستقیم نمی‌دهد.\nنشانی صفحه برای سرویس بیرونی r.jina.ai فرستاده شود تا متنش را برگرداند؟\nنشانی‌های خصوصی یا دارای رمز را نده. (در ⚙︎ می‌توانی لغو کنی)');
+    if (yes) ls.set('reader', true);
+    return yes;
+  } });
   /* ---- کتاب ---- */
   function bookSay() { let el = null; return t => { if (!el || !el.isConnected) el = bubble({ text: t }); else el.querySelector('.txt').textContent = t; }; }
   async function fromBook(q) {
@@ -191,6 +203,12 @@
     const u = { me: 1, text: q }, asked = HYB.follow(q, chat); chat.push(u); bubble(u);
     const followed = asked !== q.trim().replace(/\u200c/g, ' ') && asked !== q;
     if (followed) u.q = q = asked;
+    if (WEB.match(u.text.trim())) {   // دستور اینترنتی مسیر جدا دارد
+      const wait = bubble({ text: 'دارم می‌خوانم…' }), { docs, ...w } = await WEB.run(u.text.trim());
+      if (docs) ctx = SOURCES.make(docs.map(d => d.name).join('، '), 'عمومی', docs.map(d => d.text).join('\n'));   // پرسش‌های بعدی از همین صفحه
+      wait.remove(); chat.push(w); chat = chat.slice(-200); ls.set('chat', chat); bubble(w);
+      busy = false; $('send').disabled = false; return;
+    }
     let r = null;
     const command = /^\s*(یاد[\s\u200c]*بگیر|به خاطر بسپار|بخاطر بسپار|ابزار)/.test(q);
     const concept = HYB.smalltalk(q) || learner.chat(q) || ASSISTANT.solve(q) || REASON.solve(q) || HYB.concept(q) || HYB.scale(q) || HYB.describe(q, bot.memory.taught) || learner.infer(q);
@@ -252,6 +270,7 @@
       return;
     }
     Object.keys(tools).forEach(k => box.appendChild(chip(k, () => showChips(k))));
+    box.appendChild(chip('🌐 اینترنت', () => { $('inp').value = 'وب: '; grow(); $('inp').focus(); }));
     [['🗺 اطلس', 'ترنسفورمر چیست'], ['📖 داستان', 'یک داستان علمی تخیلی بگو'], ['▶️ ادامه', 'ادامه'], ['🛠 ابزارساز', 'ابزار سازی'], ['💻 برنامه‌نویسی', 'استراتژی برنامه نویسی'], ['📅 تاریخ', 'امروز چندمه'], ['🌫 فازی', 'منطق فازی چیست'], ['📚 مطالعه', 'چطور درس بخوانم'], ['✨ قابلیت‌ها', 'قابلیت ها']]
       .forEach(([l, q]) => box.appendChild(chip(l, () => send(q))));
   }
@@ -262,7 +281,7 @@
   $('new').onclick = () => { if (busy || (chat.length && !confirm('گفتگو پاک شود؟'))) return; chat = []; ctx = null; ls.set('chat', chat); SKILLS.resetStory(); render(); };
   const count = () => $('count').textContent = learner.list().length + ' مورد';
   const editor = FaEditor(learner, count);
-  $('gear').onclick = () => { ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); $('vision').checked = !!cfg.vision; editor.open(); count(); bookStat(); $('dlg').showModal(); };
+  $('gear').onclick = () => { $('reader').checked = ls.get('reader', false); ['url', 'key', 'model'].forEach(k => $(k).value = cfg[k] || ''); $('vision').checked = !!cfg.vision; editor.open(); count(); bookStat(); $('dlg').showModal(); };
   const bookStat = () => BOOK.ready.then(() => { $('bstat').textContent = BOOK.status(); $('bdel').disabled = !BOOK.has(); });
   $('bdel').onclick = async () => { if (!confirm('کتاب و متن خوانده‌شده‌ی آن حذف شود؟')) return; try { await BOOK.remove(); } catch { alert('حذف نشد؛ دوباره امتحان کن'); } bookStat(); };
   $('close').onclick = () => $('dlg').close();
@@ -286,6 +305,8 @@
     try { await db('readwrite', s => s.put({ json: j, bin: b }, 'model')); } catch { alert('مدل وصل شد، ولی مرورگر اجازه ذخیره‌اش را نداد؛ دفعه بعد دوباره انتخابش کن.'); }
   };
   $('mdel').onclick = async () => { if (!confirm('مدل از این گوشی حذف شود؟')) return; stopModel(); try { await db('readwrite', s => s.delete('model')); } catch {} mode(); startMini().catch(() => {}); };
+  $('reader').checked = ls.get('reader', false);
+  $('reader').onchange = e => ls.set('reader', e.target.checked);
   $('only').checked = ls.get('only', false);
   $('only').onchange = e => { ls.set('only', e.target.checked); mode(); };
   for (const x of [...bot.memory.taught]) {

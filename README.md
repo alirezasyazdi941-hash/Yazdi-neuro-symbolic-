@@ -45,3 +45,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## v7
 `fa-token.js`: readable Persian tokens (role, stem, tense, negation), colloquial spelling; used by `logic-lex.js`. Chat: `توکن: …`. Test: `node test-token.js`
+
+## Web assistant (v8)
+`web.js`: `وب: …` searches Wikipedia, `بخوان: URL` reads a page (direct, else r.jina.ai after consent), `استنتاج: …` proves yes/no from page sentences the parser fully understands. Page text is data only. Test: `node test-web.js`
