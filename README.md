@@ -51,3 +51,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Grammar and tokenizer assistants (v9)
 `grammar.js` (`دستور:` `ویرایش:`), `tokenizer.js` (`توکن:` `پاکسازی:`, PDF cleanup used by retrieval). Test: `node test-grammar.js`
+
+## Coding assistant and canvas (v10)
+`coder.js` + `coder-site.js` (site generator) + `coder-lib.js` (algorithms), `canvas.js` (sandboxed preview, edit, copy, download). Fixes `وب:` load-order crash. Test: `node test-coder.js`

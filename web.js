@@ -4,7 +4,8 @@
 (function (root) {
   const node = typeof module !== 'undefined' && module.exports;
   const get = (name, file) => node ? require(file) : root[name];
-  const Q = get('SEMANTIC', './semantic.js'), LOGIC = get('LOGIC', './logic-engine.js');
+  const lazy = (name, file) => new Proxy({}, { get: (_, k) => get(name, file)[k] });   // ترتیب بارگذاری مهم نباشد
+  const Q = lazy('SEMANTIC', './semantic.js'), LOGIC = lazy('LOGIC', './logic-engine.js');
   const SRC = 'اینترنت', READER = 'https://r.jina.ai/';
   let io = { fetch: (...a) => fetch(...a), allow: () => false }, page = null;   // allow: اجازهٔ واسطه
   const setup = o => { io = { ...io, ...o }; };

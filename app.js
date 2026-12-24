@@ -13,7 +13,9 @@
   function bubble(m) {
     const d = document.createElement('div');
     d.className = 'msg ' + (m.me ? 'me' : 'ai rim');
-    d.innerHTML = '<div class="txt">' + md(m.text) + '</div>' + (m.steps ? '<details><summary>استدلال · <span class="tag">' + esc(m.src) + '</span></summary><ol>' + m.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '');
+    const blocks = m.me ? [] : [...m.text.matchAll(/```(\w*)\n([\s\S]*?)```/g)];
+    const shown = blocks.length ? m.text.replace(/```\w*\n[\s\S]*?```/g, '⟨کد در کنواس⟩') : m.text;
+    d.innerHTML = '<div class="txt">' + md(shown) + '</div>' + (m.steps ? '<details><summary>استدلال · <span class="tag">' + esc(m.src) + '</span></summary><ol>' + m.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>' : '');
     if (m.att) {
       const box = document.createElement('div'); box.className = 'atts';
       for (const x of m.att) {
@@ -26,6 +28,18 @@
       d.prepend(box);
     }
     if (m.fb) for (const [t, good] of [['👍', true], ['👎', false]]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { HYB.feedback(m.fb, good); d.querySelectorAll('button').forEach(x => x.disabled = true); }; d.appendChild(b); }
+    if (!m.me) {   // متن بلند جمع می‌شود؛ کد و متن در کنواس باز می‌شوند
+      const acts = document.createElement('div'); acts.className = 'acts';
+      const add = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); acts.appendChild(b); };
+      if (m.art) add('🗔 باز کردن در کنواس', () => CANVAS.open(m.art));
+      blocks.forEach(x => add('🗔 کد', () => CANVAS.open({ title: 'کد', lang: x[1] === 'python' ? 'py' : x[1] || 'js', code: x[2] })));
+      if (shown.length > 700) {
+        const t = d.querySelector('.txt'); t.classList.add('fold');
+        add('بیشتر ▾', b => { b.textContent = t.classList.toggle('fold') ? 'بیشتر ▾' : 'کمتر ▴'; });
+        add('📖 خواندن', () => CANVAS.open({ title: 'متن', lang: 'text', code: m.text }));
+      }
+      if (acts.children.length) d.appendChild(acts);
+    }
     for (const l of m.links || []) {
       if (!/^https?:\/\//.test(l.url)) continue;
       const a = document.createElement('a'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '🔗 ' + l.title; a.style.cssText = 'display:block;margin-top:8px;color:inherit';
@@ -203,14 +217,22 @@
     const u = { me: 1, text: q }, asked = HYB.follow(q, chat); chat.push(u); bubble(u);
     const followed = asked !== q.trim().replace(/\u200c/g, ' ') && asked !== q;
     if (followed) u.q = q = asked;
-    // دستورهای دستیار دستور زبان/توکنایزر و پیام‌های «گفتگویی» نباید در کتاب و منبع جست‌وجو شوند
-    const lang = FaGrammar.solve(u.text) || FaTokenizer.solve(u.text);
+    // دستورها و پیام‌های «گفتگویی» نباید در کتاب و منبع جست‌وجو شوند
+    const done = m => { const a = { text: m.text, steps: m.steps, src: m.src, art: m.art }; chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a); busy = false; $('send').disabled = false; };
+    const lang = CODER.solve(u.text) || FaGrammar.solve(u.text) || FaTokenizer.solve(u.text);
+    if (lang) { done(lang); if (lang.art) CANVAS.open(lang.art); return; }
+    if (/^\s*چرا\s*[؟?]?\s*$/.test(u.text)) {
+      const last = chat.slice(0, -1).reverse().find(x => !x.me);
+      const proof = last && ['ریاضی', 'منطق'].includes(last.src) && ASSISTANT.solve(u.text);
+      return done(proof || { text: last?.steps?.length ? 'جواب قبلی این‌طور به دست آمد:\n' + last.steps.map(x => '• ' + x).join('\n') : 'جواب قبلی توضیحی ندارد. بپرس دربارهٔ چه چیزی.', steps: ['توضیح جواب قبلی'], src: 'گفتگو' });
+    }
     const meta = /^\s*(قابلیت[\s\u200c]*ها(یت)?|کمک|ادامه|ادامه بده|چه کار(ی)? (می[\s\u200c]*تونی|می[\s\u200c]*توانی)( بکنی)?)\s*[؟?.!]*$/.test(u.text);
-    if (lang || meta) {
-      const m = lang || bot.answer(u.text.replace(/[؟?.!]/g, '').trim());
-      const stuck = !lang && /^\s*ادامه/.test(u.text) && /بلد نیستم/.test(m.text);
-      const a = { text: stuck ? 'متنی برای ادامه در دست ندارم. بگو دربارهٔ چه چیزی بیشتر توضیح بدهم.' : m.text, steps: m.steps, src: m.src }; chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a);
-      busy = false; $('send').disabled = false; return;
+    if (!WEB.match(u.text.trim()) && !/^\s*(یاد|به ?خاطر|بخاطر|ابزار\s*بساز)/.test(q)) {
+      const k = bot.answer(meta ? q.replace(/[؟?.!]/g, '').trim() : q);
+      if (meta || k.src === 'قصه‌گو' || (k.src === 'دانش' && k.score === 2) || k.src === 'تجربه') {
+        if (/^\s*ادامه/.test(u.text) && k.unknown) k.text = 'متنی برای ادامه در دست ندارم. بگو دربارهٔ چه چیزی بیشتر توضیح بدهم.';
+        return done(k);
+      }
     }
     if (WEB.match(u.text.trim())) {   // دستور اینترنتی مسیر جدا دارد
       const wait = bubble({ text: 'دارم می‌خوانم…' }), { docs, ...w } = await WEB.run(u.text.trim());
@@ -269,6 +291,7 @@
   const tools = {
     '➗ ریاضی': [['ترکیب', 'ترکیب 10 از 3'], ['جایگشت', 'جایگشت 5 از 2'], ['ب‌م‌م', 'ب م م 48 18'], ['پیمانه', '17 به پیمانه 5'], ['تجزیه', 'تجزیه 360'], ['جدول درستی', 'جدول درستی p -> q'], ['مجموعه', 'اشتراک {1,2,3} و {2,3,4}'], ['دترمینان', 'دترمینان [[1,2],[3,4]]'], ['وارون', 'وارون [[2,1],[1,1]]'], ['دستگاه', 'حل دستگاه 2x+y=5; x-y=1'], ['حساب', '(12+8)*3']],
     '✍️ دستور زبان': [['نقش کلمه‌ها', 'دستور: علی کتاب را در کتابخانه خواند'], ['ویرایش متن', 'ویرایش: من كتاب ها را می خوانند ,خیلی خوب است'], ['توکن', 'توکن: علی کتاب‌هایش را نخرید'], ['پاکسازی PDF', 'پاکسازی: ']],
+    '💻 کدنویسی': [['فروشگاه', 'یک سایت فروش اسباب بازی در پنج قسمت سه بعدی با دی بی بساز'], ['ماشین حساب', 'ماشین حساب بساز'], ['لیست کار', 'اپلیکیشن لیست کار بساز'], ['الگوریتم', 'کد: الگوریتم ژنتیک'], ['بررسی کد', 'بررسی کد: ']],
     '🧠 منطق': [['اثبات', 'هر انسان فانی است. سقراط انسان است. آیا سقراط فانی است؟'], ['شرط', 'اگر باران ببارد، زمین خیس است. زمین خیس نیست. آیا باران می‌بارد؟'], ['چه کسی', 'هر انسان فانی است. سقراط انسان است. چه کسی فانی است؟'], ['نتیجه‌گیری', 'علی مهندس است. هر مهندسی دقیق است. چه نتیجه‌ای می‌گیریم؟'], ['ترجمه به منطق', 'به منطق: هر گربه‌ای که سیاه است شیطان است'], ['توکن‌ها', 'توکن: علی کتاب‌هایش را نخرید']]
   };
   const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; return b; };

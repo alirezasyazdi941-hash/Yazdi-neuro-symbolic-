@@ -62,3 +62,21 @@ dialog label.chk{display:flex!important;gap:10px;align-items:center;min-height:4
 .att button{position:absolute;top:2px;left:2px;min-width:28px;min-height:28px;padding:0;border-radius:50%;background:#000b;font-size:16px}
 .atts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
 .atts img{max-width:160px;max-height:160px;border-radius:12px}.atts video,.atts audio{max-width:100%;border-radius:12px}
+
+/* خوانایی گفتگو */
+.msg{line-height:1.95}
+.ai{max-width:96%}
+.ai.rim{animation:none;background:var(--card);border:1px solid #ffffff1a;box-shadow:none}
+.txt.fold{max-height:18em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 75%,#0000);mask-image:linear-gradient(#000 75%,#0000)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.acts button{min-height:36px;font-size:13px}
+.msg pre{direction:ltr;text-align:left;overflow-x:auto;background:#0006;border-radius:12px;padding:10px;font:13px/1.6 ui-monospace,monospace;white-space:pre}
+
+/* کنواس */
+#canvas{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))}
+.cv-head{display:flex;align-items:center;gap:8px}.cv-head strong{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cv-tabs{display:flex;gap:6px;flex-wrap:wrap}
+#canvas iframe,#canvas textarea,.cv-read{flex:1;min-height:0;width:100%;border:1px solid #ffffff1f;border-radius:14px}
+#canvas iframe{background:#fff}
+#canvas textarea{background:#0b0d16;color:var(--tx);font:16px/1.6 ui-monospace,monospace;padding:12px;resize:none;white-space:pre;tab-size:2}
+.cv-read{overflow:auto;padding:16px;white-space:pre-wrap;unicode-bidi:plaintext;font-size:18px;line-height:2.1}
+@media (min-width:1100px){#canvas{inset-inline-start:auto;width:50vw;border-inline-start:1px solid #ffffff1f}}

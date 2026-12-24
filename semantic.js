@@ -35,7 +35,14 @@
     return symbols / chars.length > .4 && persian / chars.length < .5;
   }
   const fix = t => root.FaTokenizer ? root.FaTokenizer.clean(t) : t;   // مربع‌ها و کلمه‌های چسبیدهٔ PDF
-  const clean = text => String(fix(text)).split(/\n|(?<=[.!؟?])\s+/).map(x => x.trim()).filter(x => x && !noisy(x)).join('\n');
+  /* کدِ دادهٔ داخل صفحه‌های HTML (مثل بانک آزمون) ← متن خوانا؛ گزینه‌های غلط حذف می‌شوند */
+  const LABEL = { q: 'پرسش: ', stem: 'پرسش: ', explain: 'توضیح: ', pros: 'مزایا: ', cons: 'معایب: ', mistakes: 'خطاهای رایج: ', suitable: 'مناسب برای: ' };
+  const decode = t => !/(^|[\s{,])(q|stem|explain|pros|cons|mistakes|options|typeLabel)\s*:\s*[\['"]/.test(t) ? t : String(t)
+    .replace(/\boptions\s*:\s*\[(?:\s*(['"])(?:\\.|(?!\1)[^\\])*\1\s*,?)*\s*\]?,?/g, ' ')
+    .replace(/\b(id|type|typeLabel|answer|correct)\s*:\s*(?:(['"])(?:\\.|(?!\2)[^\\])*\2|\w+)\s*,?/g, ' ')
+    .replace(/\b(q|stem|explain|pros|cons|mistakes|suitable)\s*:\s*\[?\s*/g, (_, k) => '\n' + LABEL[k])
+    .replace(/(['"])\s*,\s*\1/g, '، ').replace(/[\[\]{}]/g, ' ').replace(/(^|[\s:])['"]+/g, '$1').replace(/['"]+(?=\s*(,|$))/gm, '').replace(/,\s*$/gm, '').replace(/ {2,}/g, ' ');
+  const clean = text => decode(String(fix(text))).split(/\n|(?<=[.!؟?])\s+/).map(x => x.trim()).filter(x => x && !noisy(x)).join('\n');
 
   /* ---- تکه‌بندی: جمله‌ها در پنجره‌های کوتاهِ هم‌پوشان ---- */
   // متن پزشکی و فایل‌های کد دست‌نخورده می‌مانند
