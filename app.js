@@ -205,9 +205,14 @@
     const own = bot.memory.taught.some(t => !t.note && HYB.norm(t.q.replace(/[؟?]/g, '')) === HYB.norm(q.replace(/[؟?]/g, '')));
     await BOOK.ready;
     const math = proved && ['ریاضی', 'منطق'].includes(proved.src);
-    const fromPdf = BOOK.command(q, bookSay()) || (!math && !command && !own && !HYB.smalltalk(q) ? await fromBook(q) : null);
-    const cited = !fromPdf && !proved && !command && !own ? (ctx && SOURCES.within(q, ctx)) || SOURCES.answer(q) : null;
-    if (fromPdf) r = fromPdf;
+    // استدلال نفهمیده ← بگو کدام جمله؛ سراغ کتاب نرو
+    const unclear = !proved && !command && ASSISTANT.explain(q);
+    // منبعِ متنیِ خودت تمیزتر از متن اسکن است، مگر اینکه خودت «کتاب» را خواسته باشی
+    const own_src = !proved && !unclear && !command && !own && !/کتاب|صفحه/.test(q) ? (ctx && SOURCES.within(q, ctx)) || SOURCES.answer(q) : null;
+    const fromPdf = BOOK.command(q, bookSay()) || (!math && !unclear && !command && !own && !HYB.smalltalk(q) ? await fromBook(q) : null);
+    const cited = own_src && fromPdf?.pages ? { ...own_src, pages: fromPdf.pages } : own_src;
+    if (unclear) r = unclear;
+    else if (fromPdf && !cited) r = fromPdf;
     else if (proved) r = proved; // logic is always decided symbolically, even in model-only mode
     else if (cited) r = cited;
     else if (lm.ready && ls.get('only', false) && !command) {
@@ -236,7 +241,7 @@
   /* دکمه‌های ریاضی و منطق: نمونه را در کادر می‌گذارند تا عددها را عوض کنی */
   const tools = {
     '➗ ریاضی': [['ترکیب', 'ترکیب 10 از 3'], ['جایگشت', 'جایگشت 5 از 2'], ['ب‌م‌م', 'ب م م 48 18'], ['پیمانه', '17 به پیمانه 5'], ['تجزیه', 'تجزیه 360'], ['جدول درستی', 'جدول درستی p -> q'], ['مجموعه', 'اشتراک {1,2,3} و {2,3,4}'], ['دترمینان', 'دترمینان [[1,2],[3,4]]'], ['وارون', 'وارون [[2,1],[1,1]]'], ['دستگاه', 'حل دستگاه 2x+y=5; x-y=1'], ['حساب', '(12+8)*3']],
-    '🧠 منطق': [['اثبات', 'هر انسان فانی است. سقراط انسان است. آیا سقراط فانی است؟'], ['شرط', 'اگر باران ببارد، زمین خیس است. زمین خیس نیست. آیا باران می‌بارد؟'], ['چه کسی', 'هر انسان فانی است. سقراط انسان است. چه کسی فانی است؟'], ['نتیجه‌گیری', 'علی مهندس است. هر مهندسی دقیق است. چه نتیجه‌ای می‌گیریم؟'], ['ترجمه به منطق', 'به منطق: هر گربه‌ای که سیاه است شیطان است']]
+    '🧠 منطق': [['اثبات', 'هر انسان فانی است. سقراط انسان است. آیا سقراط فانی است؟'], ['شرط', 'اگر باران ببارد، زمین خیس است. زمین خیس نیست. آیا باران می‌بارد؟'], ['چه کسی', 'هر انسان فانی است. سقراط انسان است. چه کسی فانی است؟'], ['نتیجه‌گیری', 'علی مهندس است. هر مهندسی دقیق است. چه نتیجه‌ای می‌گیریم؟'], ['ترجمه به منطق', 'به منطق: هر گربه‌ای که سیاه است شیطان است'], ['توکن‌ها', 'توکن: علی کتاب‌هایش را نخرید']]
   };
   const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; return b; };
   function showChips(open) {

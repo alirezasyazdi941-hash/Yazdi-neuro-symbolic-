@@ -1,8 +1,10 @@
 /* ماژول ۱ — واژه‌شناسی: یکدست‌سازی متن و شناخت فعل، ربط، جمع و نفی */
 (function (root) {
+  const T = typeof module !== 'undefined' && module.exports ? require('./fa-token.js') : root.FaToken;
   const FA = '۰۱۲۳۴۵۶۷۸۹';
+  const past = w => T.PAST.has(w) || (w[0] === 'ن' && T.PAST.has(w.slice(1)));
   function normalize(s) {
-    return String(s || '')
+    return T.colloquial(String(s || ''))
       .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/آ/g, 'ا').replace(/[أإ]/g, 'ا')
       .replace(/[\u064B-\u065F\u0640]/g, '').replace(/[۰-۹]/g, d => FA.indexOf(d))
       .replace(/\u200c/g, ' ')
@@ -21,13 +23,14 @@
   /* فعل ← {stem, neg}: «میبارد»، «ببارد» و «نمیبارد» یک ریشه دارند */
   function verb(w) {
     let neg = false, v = w;
+    if (past(v)) return T.PAST.has(v) ? { stem: v, neg } : { stem: v.slice(1), neg: true };
     if (/^نمی.{2,}/.test(v)) { neg = true; v = v.slice(3); }
     else if (/^می.{2,}/.test(v)) v = v.slice(2);
     else if (/^ن(دارد|دارند|کند|کنند|رود|روند|اید|ایند|خواند|خوانند|داند|دانند)$/.test(v)) { neg = true; v = v.slice(1); }
     else if (/^ب.{2,}(د|ند)$/.test(v) && !/^(بلند|بد|برند)$/.test(v)) v = v.slice(1);
     return { stem: v.replace(/ند$/, 'د'), neg };
   }
-  const isVerb = w => /^(ن?می.{2,}|ن?دار(د|ند)|ن?کن(د|ند)|ب.{2,}(د|ند))$/.test(w) && !/^(بلند|برند|میلاد|میدان)$/.test(w);
+  const isVerb = w => past(w) || /^(ن?می.{2,}|ن?دار(د|ند)|ن?کن(د|ند)|ب.{2,}(د|ند))$/.test(w) && !/^(بلند|برند|میلاد|میدان)$/.test(w);
   const ends = c => { const w = c.split(' ').pop(); return COPULA.test(w) || NOT_COPULA.test(w) || isVerb(w); };
 
   const api = { normalize, singular, verb, isVerb, ends, COPULA, NOT_COPULA, UNSUPPORTED };

@@ -6,6 +6,8 @@
   const get = (name, file) => node ? require(file) : root[name];
   const LOGIC = get('LOGIC', './logic-engine.js'), REASON = get('REASON', './reason.js');
   const FA = get('FaLogic', './fa-logic.js'), MATH = get('MATHX', './mathx.js');
+  const CORE = get('AYLM', './engine.js'), TOKEN = get('FaToken', './fa-token.js');
+  let last = null;   // برای «چرا؟»
 
   const engines = [];   // به ترتیب اولویت
   const register = (name, solve) => engines.push({ name, solve });
@@ -34,16 +36,32 @@
     if (new Set(sure.map(r => r.v)).size > 1)
       return { src: 'دستیار', text: 'موتورها هم‌نظر نیستند و جواب قطعی نمی‌دهم:\n' + sure.map(r => `• ${r.engine}: ${LABEL[r.v]}`).join('\n') + '\n\nجمله‌ها را ساده‌تر و جدا از هم بنویس.', steps: list };
     const best = sure[0] || results[0];
+    // در «چه کسی / چه نتیجه» رأی «نمی‌شود» موتورهایی که این نوع پرسش را بلد نیستند نمایش داده نمی‌شود
+    if (best.v === 'other') return { text: best.text, src: best.src, steps: best.steps };
     const agree = sure.length, note = !sure.length ? [] : agree > 1 ? [`✓ ${agree} موتور جدا همین نتیجه را دادند`] : ['فقط یک موتور نتیجهٔ قطعی داد؛ مقدمه‌ها را بازبینی کن'];
     return { text: best.text, src: best.src, steps: [...(best.steps || []), ...note, ...list] };
   }
 
+  function arithmetic(q) { const r = CORE.tryMath(q); return r && { ...r, src: 'ریاضی' }; }
+  const argument = q => isArgument(q) && /(^|[.!؛\n؟?]\s*)(پس )?(آیا|ایا|چه کسی|چه کسانی)|نتیجه/.test(q);
+  /* وقتی استدلال است ولی هیچ موتوری نفهمیده: بگو کدام جمله، نه اینکه از کتاب چیز بی‌ربط بیاوری */
+  const explain = q => argument(q) ? LOGIC.solve('منطق: ' + q) : null;
+
   function solve(q) {
-    const math = MATH.solve(q); if (math) return math;
+    if (/^\s*(چرا|دلیلش چیه|دلیلش چیست|توضیح بده)\s*[؟?]?\s*$/.test(q) && last)
+      return { text: 'دلیل پاسخ قبلی:\n' + last.steps.map(x => '• ' + x).join('\n'), steps: ['بازخوانی آخرین اثبات'], src: last.src };
+    const r = route(q);
+    if (r && (r.src === 'ریاضی' || isArgument(q))) last = r; else if (!r) last = null;
+    return r;
+  }
+  function route(q) {
+    const tk = /^\s*(توکن|توکن‌ها|تحلیل دستوری)\s*:\s*([\s\S]+)$/.exec(q);
+    if (tk) return { text: TOKEN.table(tk[2]), steps: ['یکدست‌سازی متن', 'جدا کردن واژه، عدد و نشانه', 'تعیین نقش و ریشه (قاعده‌محور)'], src: 'دستور زبان' };
+    const math = MATH.solve(q) || arithmetic(q); if (math) return math;
     const cmd = /^\s*(به منطق|تبدیل به منطق|منطق|تجزیه(?: کن)?)\s*:\s*[\s\S]+$/.exec(q);
     if (cmd) return (!cmd[1].startsWith('تجزیه') && LOGIC.solve(q)) || FA.chat(q);
     return isArgument(q) ? prove(q) : null;
   }
-  const api = { solve, prove, register, verdict, engines };
+  const api = { solve, explain, argument, prove, register, verdict, engines };
   if (node) module.exports = api; else root.ASSISTANT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

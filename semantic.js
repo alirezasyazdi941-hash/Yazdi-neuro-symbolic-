@@ -93,11 +93,14 @@
       });
       const cover = got / all;
       if (cover < .6 || (q.length > 2 && matched < 2)) continue;
+      // تعریفِ یک اصطلاح چندواژه‌ای: واژه‌ها باید نزدیک هم باشند («تابع تعلق»، نه «تابع … تعلق دارد»)
+      if (intent === 'تعریف' && q.length > 1 && q.length < 5 && !together(seq, alts)) continue;
       // نزدیکی: واژه‌های پرسش کنار هم ارزش بیشتری دارند
       const at = seq.map((v, p) => [alts.findIndex(a => a.has(v)), p]).filter(x => x[0] >= 0);
       let near = 0; for (let n = 1; n < at.length; n++) if (at[n][0] !== at[n - 1][0] && at[n][1] - at[n - 1][1] <= 3) near++;
       const t = norm(ix.P[i].text), phrase = q.length > 1 && t.includes(norm(query).replace(/[؟?]/g, '').replace(/^(تعریف|مثال) | (چیست|چیه)\s*$/g, '').trim());
       let total = score * (.5 + cover) + Math.min(near, 2) + (phrase ? 1.5 : 0);
+      if (ix.P[i].page != null) total *= quality(ix.P[i].text);   // فقط متن اسکن‌شده
       if (intent === 'تعریف') { if (ix.P[i].sents.some(s => defines(s, alts))) total *= 1.8; if (EXERCISE.test(t)) total *= .35; }
       if (intent === 'مثال' && /مثال/.test(t)) total *= 1.3;
       hits.push({ ...ix.P[i], score: total, cover, alts, intent, fuzzy: alts.some(a => [...a.values()].every(w => w < 1) && a.size) });
@@ -111,6 +114,16 @@
       if (out.length === k) break;
     }
     return out;
+  }
+  function together(seq, alts) {   // پنجره‌ای کوتاه که همهٔ واژه‌ها را دارد
+    const span = alts.length + 2;
+    for (let p = 0; p < seq.length; p++) { const win = seq.slice(p, p + span); if (alts.every(a => win.some(w => a.has(w)))) return true; }
+    return false;
+  }
+  function quality(text) {   // نسبت تکه‌های ناخوانا (خطای اسکن)
+    const w = text.split(/\s+/).filter(Boolean);
+    const bad = w.filter(x => !/^[\u0600-\u06FF\u200c]{2,}[.,،؛:؟?!)»]*$/.test(x) && !/^([0-9۰-۹]+|و|[a-zA-Z]{1,12})[.,،)]*$/.test(x)).length / Math.max(1, w.length);
+    return bad > .25 ? Math.max(.3, 1 - bad) : 1;
   }
   const mentions = (s, alts) => { const t = new Set(terms(s)); return alts.filter(a => [...a.keys()].some(v => t.has(v))).length; };
   const defines = (s, alts) => { const t = norm(s); return mentions(s, alts) >= Math.ceil(alts.length * .6) && DEFINES.test(t) && !EXERCISE.test(t) && !/[؟?]\s*$/.test(t); };

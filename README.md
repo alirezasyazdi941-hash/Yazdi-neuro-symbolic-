@@ -42,3 +42,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Assistant (v6)
 `assistant.js` routes exact math, logic commands, and arguments. Arguments are solved by `logic-*.js`, `reason.js` and `fa-logic.js`; disagreeing verdicts are reported, not guessed. Tests: `node test-logic.js`, `node test-assistant.js`
+
+## v7
+`fa-token.js`: readable Persian tokens (role, stem, tense, negation), colloquial spelling; used by `logic-lex.js`. Chat: `توکن: …`. Test: `node test-token.js`
