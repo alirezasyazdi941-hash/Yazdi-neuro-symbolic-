@@ -203,6 +203,15 @@
     const u = { me: 1, text: q }, asked = HYB.follow(q, chat); chat.push(u); bubble(u);
     const followed = asked !== q.trim().replace(/\u200c/g, ' ') && asked !== q;
     if (followed) u.q = q = asked;
+    // دستورهای دستیار دستور زبان/توکنایزر و پیام‌های «گفتگویی» نباید در کتاب و منبع جست‌وجو شوند
+    const lang = FaGrammar.solve(u.text) || FaTokenizer.solve(u.text);
+    const meta = /^\s*(قابلیت[\s\u200c]*ها(یت)?|کمک|ادامه|ادامه بده|چه کار(ی)? (می[\s\u200c]*تونی|می[\s\u200c]*توانی)( بکنی)?)\s*[؟?.!]*$/.test(u.text);
+    if (lang || meta) {
+      const m = lang || bot.answer(u.text.replace(/[؟?.!]/g, '').trim());
+      const stuck = !lang && /^\s*ادامه/.test(u.text) && /بلد نیستم/.test(m.text);
+      const a = { text: stuck ? 'متنی برای ادامه در دست ندارم. بگو دربارهٔ چه چیزی بیشتر توضیح بدهم.' : m.text, steps: m.steps, src: m.src }; chat.push(a); chat = chat.slice(-200); ls.set('chat', chat); bubble(a);
+      busy = false; $('send').disabled = false; return;
+    }
     if (WEB.match(u.text.trim())) {   // دستور اینترنتی مسیر جدا دارد
       const wait = bubble({ text: 'دارم می‌خوانم…' }), { docs, ...w } = await WEB.run(u.text.trim());
       if (docs) ctx = SOURCES.make(docs.map(d => d.name).join('، '), 'عمومی', docs.map(d => d.text).join('\n'));   // پرسش‌های بعدی از همین صفحه
@@ -237,7 +246,7 @@
       const k = bot.answer(q), at = SKILLS.findAtlas(q);
       if (['ریاضی', 'منطق', 'تجربه', 'ترفند'].includes(k.src)) r = k; // حافظه و محاسبه بر حدس مدل مقدم است
       else if ((r = await HYB.search(q, bot.memory.taught, []).catch(() => null))) r.fb = undefined;
-      else if (!at || SOURCES.isMedical(q)) r = { text: 'برای این سؤال منبعی ندارم و حدس نمی‌زنم.\nدر ⚙︎ ← منابع، متن یا PDF معتبر اضافه کن.', src: 'نمی‌دانم', steps: ['حافظه و منابع بررسی شد'] };
+      else if (!at || SOURCES.isMedical(q)) r = { text: 'برای این سؤال منبعی ندارم و حدس نمی‌زنم.\nدر ⚙︎ ← منابع، متن یا PDF معتبر اضافه کن، یا بنویس: وب: ' + q, src: 'نمی‌دانم', steps: ['حافظه و منابع بررسی شد'] };
       else try { r = await ownModel(q, at.d.slice(0, 320)); } catch (e) { r = { text: 'مدل خطا داد: ' + e.message, src: 'خطا', steps: ['اجرای مدل'] }; }
     } else {
       r = bot.answer(q);
@@ -259,6 +268,7 @@
   /* دکمه‌های ریاضی و منطق: نمونه را در کادر می‌گذارند تا عددها را عوض کنی */
   const tools = {
     '➗ ریاضی': [['ترکیب', 'ترکیب 10 از 3'], ['جایگشت', 'جایگشت 5 از 2'], ['ب‌م‌م', 'ب م م 48 18'], ['پیمانه', '17 به پیمانه 5'], ['تجزیه', 'تجزیه 360'], ['جدول درستی', 'جدول درستی p -> q'], ['مجموعه', 'اشتراک {1,2,3} و {2,3,4}'], ['دترمینان', 'دترمینان [[1,2],[3,4]]'], ['وارون', 'وارون [[2,1],[1,1]]'], ['دستگاه', 'حل دستگاه 2x+y=5; x-y=1'], ['حساب', '(12+8)*3']],
+    '✍️ دستور زبان': [['نقش کلمه‌ها', 'دستور: علی کتاب را در کتابخانه خواند'], ['ویرایش متن', 'ویرایش: من كتاب ها را می خوانند ,خیلی خوب است'], ['توکن', 'توکن: علی کتاب‌هایش را نخرید'], ['پاکسازی PDF', 'پاکسازی: ']],
     '🧠 منطق': [['اثبات', 'هر انسان فانی است. سقراط انسان است. آیا سقراط فانی است؟'], ['شرط', 'اگر باران ببارد، زمین خیس است. زمین خیس نیست. آیا باران می‌بارد؟'], ['چه کسی', 'هر انسان فانی است. سقراط انسان است. چه کسی فانی است؟'], ['نتیجه‌گیری', 'علی مهندس است. هر مهندسی دقیق است. چه نتیجه‌ای می‌گیریم؟'], ['ترجمه به منطق', 'به منطق: هر گربه‌ای که سیاه است شیطان است'], ['توکن‌ها', 'توکن: علی کتاب‌هایش را نخرید']]
   };
   const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; return b; };

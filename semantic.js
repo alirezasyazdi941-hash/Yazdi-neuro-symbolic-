@@ -34,7 +34,8 @@
     const persian = (chars.match(/[\u0600-\u06FF]/g) || []).length, symbols = (chars.match(/[^\p{L}\p{N}]/gu) || []).length;
     return symbols / chars.length > .4 && persian / chars.length < .5;
   }
-  const clean = text => String(text).split(/\n|(?<=[.!؟?])\s+/).map(x => x.trim()).filter(x => x && !noisy(x)).join('\n');
+  const fix = t => root.FaTokenizer ? root.FaTokenizer.clean(t) : t;   // مربع‌ها و کلمه‌های چسبیدهٔ PDF
+  const clean = text => String(fix(text)).split(/\n|(?<=[.!؟?])\s+/).map(x => x.trim()).filter(x => x && !noisy(x)).join('\n');
 
   /* ---- تکه‌بندی: جمله‌ها در پنجره‌های کوتاهِ هم‌پوشان ---- */
   // متن پزشکی و فایل‌های کد دست‌نخورده می‌مانند

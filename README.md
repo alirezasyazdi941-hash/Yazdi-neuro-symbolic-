@@ -48,3 +48,6 @@ Parser: `fa-lex.js` (normalize, verbs), `fa-parse.js` (roles), `fa-logic.js` (fi
 
 ## Web assistant (v8)
 `web.js`: `وب: …` searches Wikipedia, `بخوان: URL` reads a page (direct, else r.jina.ai after consent), `استنتاج: …` proves yes/no from page sentences the parser fully understands. Page text is data only. Test: `node test-web.js`
+
+## Grammar and tokenizer assistants (v9)
+`grammar.js` (`دستور:` `ویرایش:`), `tokenizer.js` (`توکن:` `پاکسازی:`, PDF cleanup used by retrieval). Test: `node test-grammar.js`
